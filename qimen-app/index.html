@@ -848,9 +848,9 @@ const palaceMeta = {
 
 const harmRules = {
   坎:{menpo:['生','死']},
-  艮:{menpo:['傷','杜'], jixing:['庚'], rumu:['丁','己']},
+  艮:{menpo:['傷','杜'], jixing:['庚'], rumu:['庚','丁','己']},
   震:{menpo:['驚','開'], jixing:['戊']},
-  巽:{menpo:['驚','開'], jixing:['壬','癸'], rumu:['辛']},
+  巽:{menpo:['驚','開'], jixing:['壬','癸'], rumu:['辛','壬']},
   離:{menpo:['休'], jixing:['辛']},
   坤:{menpo:['傷','杜'], jixing:['己'], rumu:['癸']},
   兌:{menpo:['景']},
@@ -982,9 +982,9 @@ function renderResult(result){
 
   palaceGrid.innerHTML = `
     ${cellHtml(result.shen, {shen:true})}
-    ${cellHtml(result.tianGan.value, {empty: result.tianGan.empty, orange: result.tianJixing, cyan: result.tianRumu})}
+    ${cellHtml(result.tianGan.value, {empty: result.tianGan.empty, orange: result.tianJixing, cyan: result.tianRumu && !result.tianJixing})}
     ${cellHtml(result.star, {})}
-    ${cellHtml(result.diGan.value, {empty: result.diGan.empty, orange: result.diJixing, cyan: result.diRumu})}
+    ${cellHtml(result.diGan.value, {empty: result.diGan.empty, orange: result.diJixing, cyan: result.diRumu && !result.diJixing})}
     ${cellHtml(result.door + '門', {red: result.doorHarm})}
   `;
 
