@@ -701,7 +701,7 @@ function renderLoggedOut(){
   loginBar.innerHTML = `<button class="btn-line" id="lineLoginBtn">使用 LINE 登入</button>`;
   document.getElementById('lineLoginBtn').addEventListener('click', () => {
     savePendingPanBeforeLogin();
-    window.location.href = '/api/line-login';
+        window.location.href = '/api/line-login?next=/divine.html';
   });
 }
 
@@ -720,7 +720,7 @@ function renderLoggedIn(user){
   `;
   document.getElementById('logoutBtn').addEventListener('click', async () => {
     await fetch('/api/logout', { method: 'POST' });
-    window.location.href = '/';
+  window.location.href = '/divine.html';
   });
   document.getElementById('topupBtn').addEventListener('click', () => {
     document.getElementById('historyPanel').classList.remove('show');
