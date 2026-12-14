@@ -95,7 +95,7 @@
   .cell .yin{ font-size:10px; color:var(--ink-faint); }
   .gan.xing{ color:var(--orange); } .gan.mu{ color:var(--cyan); }
   .door.po{ color:var(--red) !important; }
-  .cell .kong{ position:absolute; left:50%; top:50%; width:72%; aspect-ratio:1/1; transform:translate(-50%,-50%); border:2px solid rgba(138,133,119,.45); border-radius:50%; pointer-events:none; }
+    .cell .kong{ margin-left:6px; font-size:.85em; color:#8a8577; }
   .foot{ display:flex; justify-content:space-between; align-items:center; min-height:16px; }
   .badges{ display:flex; gap:3px; }
   .badge{ font-size:9.5px; padding:0 5px; line-height:15px; border-radius:999px; border:1px solid var(--gold-dim); color:var(--gold-hi); background:rgba(7,7,10,.7); }
@@ -229,7 +229,7 @@
       <span><span class="swatch" style="background:#b23b2e"></span>門迫</span>
       <span><span class="swatch" style="background:#e0642a"></span>擊刑</span>
       <span><span class="swatch" style="background:#6fadbe"></span>入墓</span>
-      <span><span class="swatch" style="border:1.5px solid #8a8577"></span>空亡</span>
+      <span><span style="color:#8a8577">◎</span>空亡</span>
       <span><span class="badge">命</span>命宮</span>
       <span><span class="badge">台</span>平台宮</span>
     </div>
@@ -426,9 +426,9 @@ function renderAll(){
     const p = c.palaces[n];
     const badges = [n === kp.ming ? '<span class="badge">命</span>' : '', n === kp.ping ? '<span class="badge">台</span>' : '', p.ma ? '<span class="badge ma">馬</span>' : ''].join('');
     return `<div class="cell ${n === kp.ming ? 'ming' : ''} ${n === kp.ping ? 'ping' : ''}">
-      ${p.kong ? '<div class="kong"></div>' : ''}
+      
       <div class="pn"><b>${p.name}</b>・${p.dir}</div>
-      <div class="god">${p.god}</div>
+      <div class="god">${p.god}${p.kong ? '<span class="kong">◎</span>' : ''}</div>
       <div class="row"><span>${ganHtml(p.tian)}</span><span class="lbl">${p.star}</span></div>
       <div class="row"><span>${ganHtml(p.di)}</span><span class="lbl door ${p.doorPo ? 'po' : ''}">${p.door}門</span></div>
       <div class="foot"><span class="yin">引 ${p.yin.join('')}</span><span class="badges">${badges}</span></div>
