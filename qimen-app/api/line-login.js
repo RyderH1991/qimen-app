@@ -8,10 +8,12 @@ module.exports = async function handler(req, res) {
   const state = crypto.randomBytes(16).toString('hex');
 
   // 把 state 存進一個短效期的 cookie，等LINE導回來時比對，防止CSRF攻擊
-  res.setHeader(
-    'Set-Cookie',
-    `line_oauth_state=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`
-  );
+   const nextRaw = typeof req.query.next === 'string' ? req.query.next : '/';
+  const next = /^\/(?!\/)[\w\-./]*$/.test(nextRaw) ? nextRaw : '/';
+  res.setHeader('Set-Cookie', [
+    `line_oauth_state=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
+    `login_next=${encodeURIComponent(next)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
+  ]);
 
   const params = new URLSearchParams({
     response_type: 'code',
