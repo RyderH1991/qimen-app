@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>奇門遁甲．奇門命盤</title>
+<style>
+  :root{
+    --bg:#07070a; --surface:#131319; --surface-2:#1a1a22;
+    --ink:#ece5d3; --ink-dim:#8a8577; --ink-faint:#4d4a42;
+    --gold:#b7924a; --gold-hi:#e6c878; --gold-dim:#4a3d1f;
+    --red:#b23b2e; --orange:#e0642a; --cyan:#6fadbe; --line:#262631;
+  }
+  *{ box-sizing:border-box; }
+  html,body{
+    margin:0; padding:0;
+    background:
+      radial-gradient(ellipse 900px 500px at 50% -6%, rgba(183,146,74,0.10) 0%, transparent 60%),
+      radial-gradient(ellipse 1200px 800px at 50% 110%, #101018 0%, var(--bg) 55%), var(--bg);
+    color:var(--ink);
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    min-height:100vh; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{ max-width:680px; margin:0 auto; padding:48px 18px 90px; }
+  .serif{ font-family:"Noto Serif TC","Songti TC",serif; }
+
+  /* 登入列 */
+  .login-bar{ display:flex; justify-content:center; align-items:center; gap:10px; margin-bottom:24px; font-size:12.5px; color:var(--ink-dim); flex-wrap:wrap; }
+  .login-bar .user-info{ display:flex; align-items:center; gap:8px; }
+  .login-bar img.avatar{ width:22px; height:22px; border-radius:50%; border:1px solid var(--gold-dim); }
+  .btn-line{ display:inline-flex; align-items:center; gap:7px; background:#06C755; color:#fff; border:none; padding:9px 20px; border-radius:999px; font-size:12.5px; font-weight:700; letter-spacing:.05em; cursor:pointer; font-family:inherit; }
+  .btn-ghost{ background:transparent; border:1px solid var(--gold-dim); color:var(--gold); padding:7px 14px; border-radius:999px; font-size:11.5px; cursor:pointer; font-family:inherit; letter-spacing:.05em; }
+  .btn-ghost.dim{ border-color:var(--line); color:var(--ink-dim); }
+  .btn-ghost:hover{ background:rgba(183,146,74,.1); }
+  .topup-panel{ max-width:420px; margin:-10px auto 26px; display:none; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .topup-panel.show{ display:flex; }
+  .topup-panel a{ display:block; text-decoration:none; background:var(--surface); border:1px solid var(--gold-dim); border-radius:10px; padding:12px 18px; text-align:center; color:var(--ink); font-size:12.5px; }
+  .topup-panel a .pts{ display:block; font-family:"Noto Serif TC",serif; font-size:18px; color:var(--gold-hi); margin-bottom:4px; }
+  .topup-panel a .price{ color:var(--ink-dim); font-size:11px; }
+
+  /* 分頁 */
+  .tabs{ text-align:center; margin-bottom:26px; font-size:12px; letter-spacing:.12em; display:flex; justify-content:center; gap:6px; flex-wrap:wrap; }
+  .tabs a{ color:#8a8577; text-decoration:none; border:1px solid #262631; padding:7px 18px; border-radius:999px; }
+  .tabs a.on{ color:#e6c878; border-color:#4a3d1f; background:rgba(183,146,74,0.08); }
+
+  header{ text-align:center; margin-bottom:30px; }
+  .eyebrow{ letter-spacing:.55em; font-size:10.5px; color:var(--gold); margin:0 0 16px; opacity:.85; }
+  .rule{ width:40px; height:1px; background:linear-gradient(90deg,transparent,var(--gold),transparent); margin:0 auto 18px; }
+  h1{ font-family:"Noto Serif TC","Songti TC",serif; font-weight:600; font-size:clamp(26px,6vw,36px); margin:0 0 10px; letter-spacing:.18em; }
+  h1 em{ font-style:normal; color:var(--gold-hi); }
+  .sub{ color:var(--ink-dim); font-size:13px; letter-spacing:.12em; }
+
+  /* 表單 */
+  .card{ background:linear-gradient(180deg,var(--surface-2),var(--surface)); border:1px solid var(--line); border-radius:16px; padding:20px 18px; margin-bottom:22px; }
+  .form-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px 14px; }
+  .form-grid .full{ grid-column:1 / -1; }
+  label.f{ display:block; font-size:11.5px; color:var(--ink-dim); letter-spacing:.1em; margin-bottom:6px; }
+  .inp, select.inp{ width:100%; background:#0d0d12; border:1px solid var(--line); color:var(--ink); border-radius:10px; padding:10px 12px; font-size:14px; font-family:inherit; color-scheme:dark; }
+  .inp:focus{ outline:none; border-color:var(--gold-dim); }
+  .seg{ display:flex; gap:0; }
+  .seg button{ flex:1; background:#0d0d12; border:1px solid var(--line); color:var(--ink-dim); padding:10px; font-family:inherit; font-size:14px; cursor:pointer; }
+  .seg button:first-child{ border-radius:10px 0 0 10px; border-right:none; }
+  .seg button:last-child{ border-radius:0 10px 10px 0; }
+  .seg button.on{ color:var(--gold-hi); border-color:var(--gold-dim); background:rgba(183,146,74,.1); }
+  .btn-gold{ display:block; margin:18px auto 0; min-width:220px; background:linear-gradient(180deg,#d7b467,#a9853f); color:#1a1408; border:none; border-radius:999px; padding:13px 30px; font-size:15px; font-weight:700; letter-spacing:.3em; cursor:pointer; font-family:"Noto Serif TC",serif; box-shadow:0 6px 24px rgba(183,146,74,.25); }
+  .btn-gold:disabled{ opacity:.5; cursor:default; }
+  .msg{ text-align:center; font-size:12.5px; color:var(--orange); margin-top:10px; min-height:1em; }
+
+  /* 命盤清單 */
+  .mycharts{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:22px; }
+  .chip{ background:var(--surface); border:1px solid var(--line); color:var(--ink-dim); border-radius:999px; padding:6px 14px; font-size:12px; cursor:pointer; font-family:inherit; }
+  .chip.on{ border-color:var(--gold-dim); color:var(--gold-hi); background:rgba(183,146,74,.08); }
+  .chip.add{ border-style:dashed; }
+
+  /* 命盤資訊 */
+  .info{ font-size:12.5px; color:var(--ink-dim); line-height:1.9; text-align:center; }
+  .info b{ color:var(--ink); font-weight:500; }
+  .pillars{ display:flex; justify-content:center; gap:10px; margin:14px 0 6px; }
+  .pillar{ width:62px; text-align:center; border:1px solid var(--gold-dim); border-radius:12px; padding:8px 0 6px; background:rgba(183,146,74,.05); }
+  .pillar .t{ font-size:10px; color:var(--ink-faint); letter-spacing:.2em; }
+  .pillar .g{ font-family:"Noto Serif TC",serif; font-size:22px; color:var(--gold-hi); line-height:1.25; }
+
+  /* 九宮盤 */
+  .board-wrap{ margin:20px auto 4px; max-width:560px; }
+  .board-note{ text-align:center; font-size:11px; color:var(--ink-faint); letter-spacing:.2em; margin:6px 0; }
+  .board{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .cell{ position:relative; aspect-ratio:1/1; background:linear-gradient(180deg,#16161d,#101016); border:1px solid var(--line); border-radius:12px; padding:8px 8px 6px; display:flex; flex-direction:column; justify-content:space-between; overflow:hidden; }
+  .cell.ming{ border-color:var(--gold); box-shadow:inset 0 0 18px rgba(183,146,74,.18); }
+  .cell.ping{ border-color:#5d5a4e; }
+  .cell .pn{ position:absolute; top:6px; right:8px; font-size:10px; color:var(--ink-faint); letter-spacing:.05em; }
+  .cell .pn b{ color:var(--gold); font-weight:500; font-family:"Noto Serif TC",serif; font-size:12px; }
+  .cell .god{ font-family:"Noto Serif TC",serif; font-size:clamp(13px,3.6vw,17px); color:var(--ink); letter-spacing:.08em; }
+  .cell .row{ display:flex; justify-content:space-between; align-items:baseline; font-family:"Noto Serif TC",serif; font-size:clamp(13px,3.8vw,18px); }
+  .cell .row .lbl{ font-size:clamp(11px,3vw,14px); color:var(--ink-dim); }
+  .cell .yin{ font-size:10px; color:var(--ink-faint); }
+  .gan.xing{ color:var(--orange); } .gan.mu{ color:var(--cyan); }
+  .door.po{ color:var(--red) !important; }
+  .cell .kong{ position:absolute; left:50%; top:50%; width:72%; aspect-ratio:1/1; transform:translate(-50%,-50%); border:2px solid rgba(138,133,119,.45); border-radius:50%; pointer-events:none; }
+  .foot{ display:flex; justify-content:space-between; align-items:center; min-height:16px; }
+  .badges{ display:flex; gap:3px; }
+  .badge{ font-size:9.5px; padding:0 5px; line-height:15px; border-radius:999px; border:1px solid var(--gold-dim); color:var(--gold-hi); background:rgba(7,7,10,.7); }
+  .badge.ma{ border-color:#5b3b2e; color:#e09a7a; }
+  .cell.center{ align-items:center; justify-content:center; text-align:center; gap:4px; }
+  .cell.center .dun{ font-family:"Noto Serif TC",serif; font-size:clamp(14px,4vw,19px); color:var(--gold-hi); letter-spacing:.1em; }
+  .cell.center .small{ font-size:10.5px; color:var(--ink-dim); line-height:1.6; }
+  .legend{ margin:14px auto 0; font-size:11px; color:var(--ink-faint); display:flex; justify-content:center; gap:16px; flex-wrap:wrap; }
+  .legend span{ display:inline-flex; align-items:center; gap:6px; }
+  .swatch{ width:10px; height:10px; border-radius:50%; display:inline-block; }
+
+  .yun{ display:flex; gap:6px; overflow-x:auto; padding:4px 2px 8px; margin-top:8px; }
+  .yun .y{ flex:0 0 auto; min-width:64px; text-align:center; border:1px solid var(--line); border-radius:10px; padding:6px 6px; font-size:11px; color:var(--ink-dim); }
+  .yun .y .gz{ font-family:"Noto Serif TC",serif; font-size:16px; color:var(--ink); }
+  .yun .y.now{ border-color:var(--gold-dim); background:rgba(183,146,74,.08); }
+  .yun .y.now .gz{ color:var(--gold-hi); }
+
+  /* AI 區 */
+  h2.sec{ font-family:"Noto Serif TC",serif; font-weight:600; font-size:18px; letter-spacing:.2em; text-align:center; margin:34px 0 6px; color:var(--gold-hi); }
+  .sec-sub{ text-align:center; font-size:12px; color:var(--ink-dim); margin-bottom:16px; line-height:1.7; }
+  .pkgs{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
+  .pkg{ border:1px solid var(--gold-dim); border-radius:14px; padding:14px; background:rgba(183,146,74,.05); }
+  .pkg .n{ font-family:"Noto Serif TC",serif; font-size:16px; color:var(--gold-hi); }
+  .pkg .d{ font-size:11.5px; color:var(--ink-dim); line-height:1.6; margin:6px 0 10px; }
+  .pkg .p{ font-size:12px; color:var(--ink); }
+  .pkg .p s{ color:var(--ink-faint); margin-left:4px; }
+  .pkg button{ margin-top:10px; width:100%; }
+  .items{ display:flex; flex-direction:column; gap:8px; }
+  .item{ border:1px solid var(--line); border-radius:12px; background:var(--surface); overflow:hidden; }
+  .item .hd{ display:flex; justify-content:space-between; align-items:center; padding:12px 14px; gap:10px; }
+  .item .hd .nm{ font-family:"Noto Serif TC",serif; font-size:15px; }
+  .item .hd .st{ font-size:11.5px; color:var(--ink-dim); white-space:nowrap; }
+  .item .hd button{ white-space:nowrap; }
+  .item .bd{ display:none; padding:4px 16px 16px; font-size:13.5px; line-height:1.95; color:var(--ink); }
+  .item.open .bd{ display:block; }
+  .item .bd h4{ font-family:"Noto Serif TC",serif; color:var(--gold-hi); font-size:14.5px; margin:14px 0 4px; font-weight:600; }
+  .item .bd p{ margin:0 0 10px; }
+  .owned{ color:var(--gold-hi) !important; }
+  .grp-title{ font-size:11.5px; color:var(--ink-faint); letter-spacing:.3em; margin:16px 2px 8px; }
+  .years{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  .preview-box{ border:1px dashed var(--gold-dim); border-radius:14px; padding:14px 16px; font-size:13.5px; line-height:1.9; margin-bottom:16px; }
+  .loginhint{ text-align:center; font-size:12.5px; color:var(--ink-dim); padding:14px; border:1px dashed var(--line); border-radius:12px; }
+
+  /* 平面圖 */
+  .fp-steps{ font-size:12.5px; color:var(--ink-dim); line-height:1.8; }
+  .fp-canvas-wrap{ position:relative; margin:12px 0; touch-action:none; }
+  .fp-canvas-wrap canvas{ width:100%; height:auto; display:block; border-radius:10px; background:#fff; }
+  .mapgrid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  .mapgrid label{ font-size:11.5px; color:var(--ink-dim); }
+  .fam{ display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; font-size:12.5px; }
+  .fam label{ display:inline-flex; gap:6px; align-items:center; border:1px solid var(--line); border-radius:999px; padding:5px 12px; }
+
+  .toast{ position:fixed; left:50%; bottom:26px; transform:translateX(-50%); background:#1d1b16; border:1px solid var(--gold-dim); color:var(--ink); padding:10px 18px; border-radius:999px; font-size:13px; z-index:99; display:none; max-width:90vw; text-align:center; }
+  .toast.show{ display:block; }
+  .hidden{ display:none !important; }
+
+  .ad-banner{max-width:760px;margin:40px auto 0;padding:0 16px}
+  .ad-banner a{display:block}
+  .ad-banner img{width:100%;height:auto;display:block;border-radius:10px;border:1px solid #3a322b}
+  .site-footer{margin-top:40px;padding:28px 16px 24px;border-top:1px solid #3a322b;text-align:center;color:#8a8780;font-size:14px}
+  .site-footer a{color:#9a9790;text-decoration:none}
+  .sf-icons{display:flex;justify-content:center;gap:16px;margin-bottom:22px}
+  .sf-icons a{display:inline-flex;width:38px;height:38px;border:1px solid #4a4540;border-radius:50%;align-items:center;justify-content:center}
+  .sf-icons svg{width:20px;height:20px;fill:none;stroke:#9a9790;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .sf-links{display:flex;justify-content:center;flex-wrap:wrap;gap:10px 34px;margin-bottom:20px}
+  @media (max-width:480px){ .form-grid{ grid-template-columns:1fr; } .pkgs{ grid-template-columns:1fr; } .cell{ padding:6px 6px 4px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="login-bar" id="loginBar"></div>
+  <div class="topup-panel" id="topupPanel">
+    <a href="/api/create-order?package=100"><span class="pts">100 點</span><span class="price">NT$100</span></a>
+    <a href="/api/create-order?package=300"><span class="pts">300 點</span><span class="price">NT$270</span></a>
+    <a href="/api/create-order?package=1000"><span class="pts">1000 點</span><span class="price">NT$800</span></a>
+  </div>
+
+  <nav class="tabs">
+    <a href="/divine.html">一般占卜</a>
+    <a href="/" class="on">奇門命盤</a>
+    <a href="/game.html">桌遊解盤</a>
+  </nav>
+
+  <header>
+    <div class="eyebrow">LIFE CHART</div>
+    <div class="rule"></div>
+    <h1>奇門 <em>命盤</em></h1>
+    <div class="sub">輸入出生時間，排出一生的奇門終生盤</div>
+  </header>
+
+  <div class="mycharts" id="myCharts"></div>
+
+  <div class="card" id="formCard">
+    <div class="form-grid">
+      <div>
+        <label class="f">稱呼</label>
+        <input class="inp" id="fName" maxlength="20" placeholder="例：我、媽媽、小美">
+      </div>
+      <div>
+        <label class="f">性別</label>
+        <div class="seg" id="fGender"><button data-v="M">男</button><button data-v="F">女</button></div>
+      </div>
+      <div>
+        <label class="f">出生日期（國曆）</label>
+        <input class="inp" id="fDate" type="date" min="1900-01-01" max="2100-12-31">
+      </div>
+      <div>
+        <label class="f">出生時間</label>
+        <input class="inp" id="fTime" type="time">
+      </div>
+      <div class="full">
+        <label class="f">出生地</label>
+        <select class="inp" id="fPlace"></select>
+      </div>
+    </div>
+    <button class="btn-gold" id="btnCompute">排　盤</button>
+    <div class="msg" id="formMsg"></div>
+  </div>
+
+  <div id="result" class="hidden">
+    <div class="info" id="timeInfo"></div>
+    <div class="pillars" id="pillars"></div>
+    <div class="info" id="panInfo"></div>
+
+    <div class="board-wrap">
+      <div class="board-note">上　南</div>
+      <div class="board" id="board"></div>
+      <div class="board-note">下　北</div>
+    </div>
+    <div class="legend">
+      <span><span class="swatch" style="background:#b23b2e"></span>門迫</span>
+      <span><span class="swatch" style="background:#e0642a"></span>擊刑</span>
+      <span><span class="swatch" style="background:#6fadbe"></span>入墓</span>
+      <span><span class="swatch" style="border:1.5px solid #8a8577"></span>空亡</span>
+      <span><span class="badge">命</span>命宮</span>
+      <span><span class="badge">台</span>平台宮</span>
+    </div>
+
+    <div id="yunWrap" class="hidden">
+      <div class="grp-title" style="text-align:center;margin-top:24px">大　運</div>
+      <div class="yun" id="yun"></div>
+    </div>
+
+    <h2 class="sec">AI 解盤</h2>
+    <div class="sec-sub">每份皆為完整加長版報告，已購買的內容永久保存、重看不扣點</div>
+    <div id="aiArea"></div>
+
+    <h2 class="sec">住宅平面圖風水</h2>
+    <div class="sec-sub">上傳住家平面圖，以這張命盤為宅主，分析各方位空間的運用建議</div>
+    <div id="fpArea"></div>
+  </div>
+
+  <div class="ad-banner">
+    <a href="https://dianzhu-fortune.netlify.app/" target="_blank" rel="noopener sponsored">
+      <img src="/金色標誌映襯水墨山景.png" alt="廣告" width="1200" height="300">
+    </a>
+  </div>
+  <footer class="site-footer">
+    <div class="sf-icons">
+      <a href="mailto:rdesignh2019@gmail.com" aria-label="Email"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></a>
+      <a href="https://lin.ee/u53pRwC" target="_blank" rel="noopener" aria-label="LINE"><svg viewBox="0 0 24 24"><path d="M12 4c-4.4 0-8 2.8-8 6.3 0 2.2 1.4 4.1 3.6 5.3L7 19l3.8-2.3c.4.1.8.1 1.2.1 4.4 0 8-2.8 8-6.3S16.4 4 12 4z"/></svg></a>
+      <a href="https://www.facebook.com/share/1GEfMDoXGF/?mibextid=wwXIfr" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z"/></svg></a>
+      <a href="https://www.instagram.com/rdesignh2019" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17" cy="7" r="0.6"/></svg></a>
+      <a href="https://www.youtube.com/@RyderFortuneTelling" target="_blank" rel="noopener" aria-label="YouTube"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="4"/><path d="M10 9.5v5l4.5-2.5z"/></svg></a>
+    </div>
+    <div class="sf-links">
+      <a href="/terms.html">服務條款</a>
+      <a href="/privacy.html">隱私政策</a>
+      <a href="https://dianzhu-fortune.netlify.app/" target="_blank" rel="noopener">關於我們</a>
+      <a href="https://lin.ee/u53pRwC" target="_blank" rel="noopener">故障回報</a>
+    </div>
+    <div class="sf-copy">奇門遁甲終生命盤</div>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.9/lunar.js"></script>
+<script src="/qimen-engine.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const E = window.QimenEngine;
+const esc = (s) => { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; };
+function toast(t, ms){ const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), ms || 2600); }
+
+let me = { loggedIn:false };
+let gender = '';
+let current = null;      // { id?, local?, chart, entitlement?, reports?, floorplans? }
+let myCharts = [];       // 雲端清單
+const LOCAL_KEY = 'qimen_local_charts';
+const PENDING_KEY = 'qimen_pending_form';
+
+// ---------------- 出生地選單 ----------------
+(function initPlaces(){
+  const groups = {};
+  E.PLACES.forEach(p => (groups[p.group] = groups[p.group] || []).push(p));
+  $('fPlace').innerHTML = Object.entries(groups).map(([g, list]) =>
+    `<optgroup label="${g}">${list.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</optgroup>`).join('');
+  $('fPlace').value = 'TPE';
+})();
+$('fGender').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if(!b) return;
+  gender = b.dataset.v;
+  [...$('fGender').children].forEach(x => x.classList.toggle('on', x === b));
+});
+function setForm(v){
+  $('fName').value = v.name || '';
+  gender = v.gender || ''; [...$('fGender').children].forEach(x => x.classList.toggle('on', x.dataset.v === gender));
+  if(v.y) $('fDate').value = `${v.y}-${String(v.m).padStart(2,'0')}-${String(v.d).padStart(2,'0')}`;
+  if(v.h !== undefined && v.h !== '') $('fTime').value = `${String(v.h).padStart(2,'0')}:${String(v.mi).padStart(2,'0')}`;
+  if(v.place) $('fPlace').value = v.place;
+}
+function readForm(){
+  const dt = $('fDate').value, tm = $('fTime').value;
+  if(!gender) return { err:'請選擇性別' };
+  if(!dt) return { err:'請輸入出生日期' };
+  if(!tm) return { err:'請輸入出生時間（不確定可填大約時間）' };
+  const [y,m,d] = dt.split('-').map(Number), [h,mi] = tm.split(':').map(Number);
+  return { name:$('fName').value.trim(), gender, y, m, d, h, mi, place:$('fPlace').value };
+}
+
+// ---------------- 登入 ----------------
+async function refreshMe(){
+  try{ me = await (await fetch('/api/me')).json(); }catch(e){ me = { loggedIn:false }; }
+  renderLogin();
+}
+function renderLogin(){
+  const bar = $('loginBar');
+  if(!me.loggedIn){
+    bar.innerHTML = `<button class="btn-line" id="lineLoginBtn">使用 LINE 登入</button>`;
+    $('lineLoginBtn').onclick = goLogin;
+    return;
+  }
+  bar.innerHTML = `<div class="user-info">${me.pictureUrl ? `<img class="avatar" src="${esc(me.pictureUrl)}" alt="">` : ''}<span>${esc(me.displayName || '已登入')}　·　${me.pointsBalance ?? 0} 點</span></div>
+    <button class="btn-ghost" id="topupBtn">儲值</button><button class="btn-ghost dim" id="logoutBtn">登出</button>`;
+  $('topupBtn').onclick = () => $('topupPanel').classList.toggle('show');
+  $('logoutBtn').onclick = async () => { await fetch('/api/logout', { method:'POST' }); location.href = '/'; };
+}
+function goLogin(){
+  try{
+    const f = readForm();
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ form: f.err ? null : f, chartId: current && current.id }));
+  }catch(e){}
+  location.href = '/api/line-login?next=' + encodeURIComponent('/');
+}
+
+// ---------------- 本機命盤（未登入） ----------------
+function localList(){ try{ return JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]'); }catch(e){ return []; } }
+function saveLocal(input){
+  const list = localList().filter(x => JSON.stringify(x) !== JSON.stringify(input));
+  list.unshift(input); try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(list.slice(0, 10))); }catch(e){}
+}
+async function syncLocalToCloud(){
+  const list = localList(); if(!list.length) return;
+  for(const input of list){ try{ await fetch('/api/charts', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(input) }); }catch(e){} }
+  try{ localStorage.removeItem(LOCAL_KEY); }catch(e){}
+}
+
+// ---------------- 命盤清單 ----------------
+async function loadMyCharts(){
+  if(!me.loggedIn){ renderChips(); return; }
+  try{ const r = await fetch('/api/charts'); const d = await r.json(); myCharts = d.charts || []; }catch(e){ myCharts = []; }
+  renderChips();
+}
+function renderChips(){
+  const wrap = $('myCharts');
+  if(me.loggedIn){
+    wrap.innerHTML = myCharts.map(c => `<button class="chip ${current && current.id === c.id ? 'on':''}" data-id="${c.id}">${esc(c.name || '未命名')}　${c.birth_y}/${c.birth_m}/${c.birth_d}</button>`).join('')
+      + `<button class="chip add" id="chipNew">＋ 新增命盤</button>`;
+  } else {
+    const list = localList();
+    wrap.innerHTML = list.map((c,i) => `<button class="chip" data-local="${i}">${esc(c.name || '未命名')}　${c.y}/${c.m}/${c.d}</button>`).join('')
+      + (list.length ? `<button class="chip add" id="chipNew">＋ 新增命盤</button>` : '');
+  }
+  wrap.querySelectorAll('.chip[data-id]').forEach(b => b.onclick = () => openCloud(b.dataset.id));
+  wrap.querySelectorAll('.chip[data-local]').forEach(b => b.onclick = () => { const inp = localList()[+b.dataset.local]; setForm(inp); showLocal(inp); });
+  const nb = $('chipNew'); if(nb) nb.onclick = () => { current = null; setForm({ place:'TPE' }); $('fDate').value=''; $('fTime').value=''; $('result').classList.add('hidden'); $('formCard').scrollIntoView({ behavior:'smooth' }); renderChips(); };
+}
+
+// ---------------- 排盤 ----------------
+$('btnCompute').onclick = async () => {
+  const f = readForm();
+  if(f.err){ $('formMsg').textContent = f.err; return; }
+  $('formMsg').textContent = '';
+  if(!me.loggedIn){ saveLocal(f); showLocal(f); renderChips(); return; }
+  await saveCloud(f);
+};
+async function saveCloud(f){
+  $('btnCompute').disabled = true;
+  try{
+    const r = await fetch('/api/charts', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(f) });
+    const d = await r.json();
+    if(!r.ok){ $('formMsg').textContent = d.error || '排盤失敗'; return; }
+    current = d; await loadMyCharts(); renderAll();
+  }catch(e){ $('formMsg').textContent = '連線發生問題，請再試一次'; }
+  finally{ $('btnCompute').disabled = false; }
+}
+
+function showLocal(input){
+  try{
+    const chart = E.computeChart({ ...input, nowYear: new Date().getFullYear() });
+    current = { local:true, chart: JSON.parse(JSON.stringify(chart)) };
+    renderAll();
+  }catch(e){ $('formMsg').textContent = '排盤失敗：' + e.message; }
+}
+async function openCloud(id){
+  try{
+    const r = await fetch('/api/charts?id=' + encodeURIComponent(id)); const d = await r.json();
+    if(!r.ok){ toast(d.error || '讀取失敗'); return; }
+    current = d; setForm({ ...d.chart.input }); renderChips(); renderAll();
+  }catch(e){ toast('連線發生問題'); }
+}
+
+// ---------------- 盤面繪製 ----------------
+const LAYOUT = [4,9,2,3,5,7,8,1,6];
+function ganHtml(arr){ return arr.map(x => `<span class="gan ${x.xing ? 'xing' : x.mu ? 'mu' : ''}">${x.gan}</span>`).join(''); }
+function renderAll(){
+  const c = current.chart;
+  $('result').classList.remove('hidden');
+  const t = c.time;
+  $('timeInfo').innerHTML = `${esc(c.input.name || '命主')}・${c.input.gender === 'M' ? '男' : '女'}・${esc(t.placeName)}<br>輸入時間 <b>${t.inputText}</b>${t.dst ? '（夏令時間）' : ''}　→　真太陽時 <b>${t.solarText}</b>`;
+  const P = c.pillars;
+  $('pillars').innerHTML = [['時',P.hour],['日',P.day],['月',P.month],['年',P.year]].map(([n,g]) => `<div class="pillar"><div class="t">${n}柱</div><div class="g">${g[0]}<br>${g[1]}</div></div>`).join('');
+  const lunar = c.lunar;
+  $('panInfo').innerHTML = `農曆${lunar.leap ? '閏' : ''}${lunar.month}月${lunar.day}日　·　${c.dun}　·　旬首${c.xun}<br>空亡 ${c.kongWang.join('')}　·　馬星 ${c.maZhi}`;
+  const kp = c.keyPalaces;
+  $('board').innerHTML = LAYOUT.map(n => {
+    if(n === 5) return `<div class="cell center"><div class="dun">${c.dun}</div><div class="small">值符 ${c.zhiFuStar}<br>值使 ${c.zhiShiDoor}門</div></div>`;
+    const p = c.palaces[n];
+    const badges = [n === kp.ming ? '<span class="badge">命</span>' : '', n === kp.ping ? '<span class="badge">台</span>' : '', p.ma ? '<span class="badge ma">馬</span>' : ''].join('');
+    return `<div class="cell ${n === kp.ming ? 'ming' : ''} ${n === kp.ping ? 'ping' : ''}">
+      ${p.kong ? '<div class="kong"></div>' : ''}
+      <div class="pn"><b>${p.name}</b>・${p.dir}</div>
+      <div class="god">${p.god}</div>
+      <div class="row"><span>${ganHtml(p.tian)}</span><span class="lbl">${p.star}</span></div>
+      <div class="row"><span>${ganHtml(p.di)}</span><span class="lbl door ${p.doorPo ? 'po' : ''}">${p.door}門</span></div>
+      <div class="foot"><span class="yin">引 ${p.yin.join('')}</span><span class="badges">${badges}</span></div>
+    </div>`;
+  }).join('');
+  if(c.bazi && c.bazi.list.length){
+    $('yunWrap').classList.remove('hidden');
+    const nowY = new Date().getFullYear();
+    $('yun').innerHTML = c.bazi.list.map(d => `<div class="y ${nowY >= d.startYear && nowY <= d.endYear ? 'now' : ''}"><div class="gz">${d.ganZhi}</div>${d.startAge}–${d.endAge}歲<br>${d.startYear}</div>`).join('');
+  }
+  renderAI(); renderFP();
+}
+
+// ---------------- AI 解盤 ----------------
+const ITEMS = [
+  ['main','qimen','奇門全盤'],['main','bazi','八字全盤'],
+  ['detail','personality','個性天賦'],['detail','wealth','財運'],['detail','career','事業'],['detail','love','感情'],['detail','marriage','婚姻'],
+  ['detail','partner','合作'],['detail','children','子女'],['detail','health','健康'],['detail','noble','貴人人際'],['detail','study','學業考試'],
+  ['time','dayun','大運（十年運勢）'],
+];
+function reportHtml(text){
+  return String(text || '').split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => {
+    const m = l.match(/^【(.+?)】\s*(.*)$/);
+    if(m) return `<h4>${esc(m[1])}</h4>${m[2] ? `<p>${esc(m[2])}</p>` : ''}`;
+    if(/^#{1,4}\s/.test(l)) return `<h4>${esc(l.replace(/^#+\s*/, ''))}</h4>`;
+    return `<p>${esc(l.replace(/\*\*/g, ''))}</p>`;
+  }).join('');
+}
+function renderAI(){
+  const area = $('aiArea');
+  if(!me.loggedIn || current.local){
+    area.innerHTML = `<div class="loginhint">${me.loggedIn ? '' : '使用 LINE 登入後，每張命盤可<b class="owned">免費領取命盤速覽</b>，並可購買完整解盤報告。<br><br><button class="btn-line" id="loginForAi">使用 LINE 登入</button>'}</div>`;
+    const b = $('loginForAi'); if(b) b.onclick = goLogin;
+    return;
+  }
+  const ent = current.entitlement, rep = current.reports || {};
+  const nowY = new Date().getFullYear();
+  const offerText = (k) => {
+    const o = ent.offers[k];
+    if(rep[k]) return ['已解盤', '查看', true];
+    if(o.type === 'owned') return ['已購買', '產生報告', true];
+    if(o.type === 'upgrade_detail') return [`補 ${o.price} 點解鎖全部細看`, '升級', false];
+    if(o.type === 'upgrade_full') return [`補 ${o.price} 點升級完整命書`, '升級', false];
+    return [`${o.price} 點`, '解盤', false];
+  };
+  const itemRow = (k, name) => { const [st, btn, owned] = offerText(k);
+    return `<div class="item ${rep[k] ? '' : ''}" data-k="${k}"><div class="hd"><span class="nm">${name}</span><span class="st ${owned ? 'owned' : ''}">${st}</span><button class="btn-ghost" data-act="${k}">${btn}</button></div><div class="bd">${rep[k] ? reportHtml(rep[k]) : ''}</div></div>`; };
+  const pkgBtn = (owned, price, act) => owned ? `<button class="btn-ghost" disabled>已購買</button>` : `<button class="btn-ghost" data-pkg="${act}">${price} 點購買</button>`;
+  let html = '';
+  html += rep.preview
+    ? `<div class="preview-box"><div class="grp-title" style="margin-top:0">命盤速覽</div>${reportHtml(rep.preview)}</div>`
+    : `<div class="preview-box" style="text-align:center"><button class="btn-ghost" id="btnPreview">免費領取命盤速覽</button></div>`;
+  html += `<div class="pkgs">
+    <div class="pkg"><div class="n">細看全項目</div><div class="d">個性天賦、財運、事業、感情、婚姻、合作、子女、健康、貴人人際、學業考試，共 10 項加長版</div>
+      <div class="p">${ent.hasDetail ? '已購買' : `${ent.pkgDetailPrice} 點${ent.pkgDetailPrice < 600 ? '<s>600</s>' : ''}`}（單買 800）</div>${pkgBtn(ent.hasDetail, ent.pkgDetailPrice, 'pkg_detail')}</div>
+    <div class="pkg"><div class="n">完整命書</div><div class="d">全部 14 項＋目前這步大運＋未來 10 年流年逐年解析</div>
+      <div class="p">${ent.hasFull ? '已購買' : `${ent.pkgFullPrice} 點${ent.pkgFullPrice < 1000 ? '<s>1000</s>' : ''}`}</div>${pkgBtn(ent.hasFull, ent.pkgFullPrice, 'pkg_full')}</div>
+  </div>`;
+  if(ent.totalPaid > 0 && !ent.hasFull) html += `<div class="sec-sub">這張命盤已付 ${ent.totalPaid} 點，升級套餐時全額抵扣</div>`;
+  html += `<div class="grp-title">大方向</div><div class="items">${ITEMS.filter(x => x[0]==='main').map(x => itemRow(x[1], x[2])).join('')}</div>`;
+  html += `<div class="grp-title">細看（奇門＋八字合參）・單項 80 點</div><div class="items">${ITEMS.filter(x => x[0]==='detail').map(x => itemRow(x[1], x[2])).join('')}</div>`;
+  html += `<div class="grp-title">運勢</div><div class="items">${itemRow('dayun', '大運（十年運勢）')}`;
+  for(let y = nowY; y < nowY + 10; y++){ const k = 'liunian:' + y; if(y === nowY || rep[k] || ent.offers[k].type === 'owned') html += itemRow(k, `${y} 流年（${E.yearGanZhi(y)}）`); }
+  html += `</div><div class="years" style="margin-top:8px"><select class="inp" id="yearPick" style="max-width:180px">${Array.from({length:10},(_,i)=>nowY+i).map(y=>`<option>${y}</option>`).join('')}</select><button class="btn-ghost" id="yearGo">看其他年份流年</button></div>`;
+  area.innerHTML = html;
+
+  const pv = $('btnPreview'); if(pv) pv.onclick = () => runItem('preview', pv);
+  area.querySelectorAll('[data-pkg]').forEach(b => b.onclick = () => buyPkg(b.dataset.pkg, b));
+  area.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+    const k = b.dataset.act, el = b.closest('.item');
+    if(rep[k]){ el.classList.toggle('open'); return; }
+    const o = ent.offers[k];
+    if(o.type === 'upgrade_detail') return buyPkg('pkg_detail', b);
+    if(o.type === 'upgrade_full') return buyPkg('pkg_full', b);
+    if(o.type === 'item' && !confirm(`確定使用 ${o.price} 點解盤「${el.querySelector('.nm').textContent}」？`)) return;
+    runItem(k, b);
+  });
+  $('yearGo').onclick = () => { const k = 'liunian:' + $('yearPick').value; const o = ent.offers[k];
+    if(rep[k]){ toast('這個年份已解盤，請在上方清單查看'); return; }
+    if(o.type === 'upgrade_full') return buyPkg('pkg_full', $('yearGo'));
+    if(o.type === 'item' && !confirm(`確定使用 ${o.price} 點解盤 ${$('yearPick').value} 流年？`)) return;
+    runItem(k, $('yearGo')); };
+}
+async function runItem(k, btn){
+  const old = btn.textContent; btn.disabled = true; btn.textContent = '解盤中…（約 20～40 秒）';
+  try{
+    const r = await fetch('/api/chart-reading', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ chartId: current.id, action: k === 'preview' ? 'preview' : 'item', itemKey: k }) });
+    const d = await r.json();
+    if(r.status === 409 && d.code === 'upgrade'){ return buyPkg(d.offer.type === 'upgrade_full' ? 'pkg_full' : 'pkg_detail', btn); }
+    if(!r.ok){ toast(d.code === 'insufficient_points' ? `點數不足（需要 ${d.need} 點），請先儲值` : (d.error || '解盤失敗')); if(d.code === 'insufficient_points') $('topupPanel').classList.add('show'); return; }
+    if(d.charged) toast(`已扣 ${d.charged} 點`);
+    await reloadCurrent(k);
+  }catch(e){ toast('連線發生問題，請再試一次'); }
+  finally{ btn.disabled = false; btn.textContent = old; }
+}
+async function buyPkg(kind, btn){
+  const ent = current.entitlement;
+  const price = kind === 'pkg_detail' ? ent.pkgDetailPrice : ent.pkgFullPrice;
+  const name = kind === 'pkg_detail' ? '細看全項目' : '完整命書';
+  if(!confirm(`${ent.totalPaid ? `已付 ${ent.totalPaid} 點全額抵扣，` : ''}購買「${name}」需 ${price} 點，確定購買？\n購買後各項目點開即可產生報告。`)) return;
+  btn.disabled = true;
+  try{
+    const r = await fetch('/api/chart-reading', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ chartId: current.id, action: kind }) });
+    const d = await r.json();
+    if(!r.ok){ toast(d.code === 'insufficient_points' ? `點數不足（需要 ${d.need} 點），請先儲值` : (d.error || '購買失敗')); if(d.code === 'insufficient_points') $('topupPanel').classList.add('show'); return; }
+    toast(`購買完成${d.charged ? `，已扣 ${d.charged} 點` : ''}`);
+    await reloadCurrent();
+  }catch(e){ toast('連線發生問題'); }
+  finally{ btn.disabled = false; }
+}
+async function reloadCurrent(openKey){
+  const r = await fetch('/api/charts?id=' + encodeURIComponent(current.id)); const d = await r.json();
+  if(r.ok){ current = d; renderAI(); renderFP(); refreshMe(); if(openKey){ const el = document.querySelector(`.item[data-k="${openKey}"]`); if(el){ el.classList.add('open'); el.scrollIntoView({ behavior:'smooth', block:'start' }); } } }
+}
+
+// ---------------- 平面圖風水 ----------------
+const DIR8 = ['北','東北','東','東南','南','西南','西','西北'];
+// 北朝上時，3x3 格（左上→右下）對應的宮
+const NORTH_UP = ['乾','坎','艮','兌','中','震','坤','離','巽'];
+const FP = { img:null, rot:0, rect:null, canvas:null, mapping:null, topDir:'北' };
+function renderFP(){
+  const area = $('fpArea');
+  if(!me.loggedIn || current.local){
+    area.innerHTML = `<div class="loginhint">登入並排出命盤後即可使用。風水大方向 300 點／風水完整報告 1000 點（含全家最多 4 人合參、各房間逐一建議）。</div>`;
+    return;
+  }
+  const plans = current.floorplans || [], rep = current.reports || {};
+  let html = plans.map(p => {
+    const b = rep['fs_basic:' + p.id], f = rep['fs_full:' + p.id];
+    const up = p.status.full ? '' : `<button class="btn-ghost" data-up="${p.id}">${p.status.basic ? `補 ${1000 - p.status.paid} 點升級完整報告` : '產生風水大方向（300 點）'}</button>`;
+    return `<div class="item" data-fp="${p.id}"><div class="hd"><span class="nm">${esc(p.title || '平面圖')}</span><span class="st">${p.status.full ? '完整報告' : p.status.basic ? '大方向' : ''}</span><button class="btn-ghost" data-view="${p.id}">查看</button></div>
+      <div class="bd">${f ? reportHtml(f) : b ? reportHtml(b) : ''}<div style="margin-top:10px">${up}</div>${p.status.full ? '' : famPicker('fam_' + p.id)}</div></div>`;
+  }).join('');
+  html += `<div class="card" style="margin-top:12px">
+    <div class="fp-steps">① 上傳平面圖（圖片或 PDF）　② 選擇圖面上方的方位　③ 拖曳框選房屋範圍　④ AI 辨識各宮空間並確認（免費）　⑤ 選擇方案產生分析</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center">
+      <input type="file" id="fpFile" accept="image/*,application/pdf" class="inp" style="max-width:260px">
+      <label class="f" style="margin:0">圖面上方是</label>
+      <select class="inp" id="fpTop" style="max-width:110px">${DIR8.map(d => `<option>${d}</option>`).join('')}</select>
+    </div>
+    <div class="fp-canvas-wrap hidden" id="fpWrap"><canvas id="fpCanvas"></canvas></div>
+    <div id="fpTools" class="hidden">
+      <div class="sec-sub" style="margin:4px 0">在圖上拖曳，框出房屋外框（不含外面空地）</div>
+      <button class="btn-ghost" id="fpDetect">AI 辨識各宮空間（免費）</button>
+      <div class="mapgrid" id="fpMap"></div>
+      <div id="fpBuy" class="hidden" style="margin-top:14px">
+        <input class="inp" id="fpTitle" placeholder="平面圖名稱（例：台北住家）" maxlength="30" style="margin-bottom:10px">
+        <div class="pkgs">
+          <div class="pkg"><div class="n">風水大方向</div><div class="d">宅主命盤合參、主要動線、四害方位須避免的用途</div><div class="p">300 點</div><button class="btn-ghost" id="fpBasic">購買並分析</button></div>
+          <div class="pkg"><div class="n">風水完整報告</div><div class="d">加長版＋全家命盤合參（最多 4 人）＋各房間逐一建議</div><div class="p">1000 點</div>${famPicker('famNew')}<button class="btn-ghost" id="fpFull">購買並分析</button></div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+  area.innerHTML = html;
+  area.querySelectorAll('[data-view]').forEach(b => b.onclick = () => b.closest('.item').classList.toggle('open'));
+  area.querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
+    const p = plans.find(x => x.id === b.dataset.up);
+    const plan = p.status.basic ? 'fs_full' : 'fs_basic';
+    buyFP(plan, b, { floorplanId: p.id, familyIds: pickFam('fam_' + p.id) });
+  });
+  $('fpFile').onchange = loadPlanFile;
+  $('fpTop').onchange = () => { FP.topDir = $('fpTop').value; if(FP.img) drawFP(true); };
+  $('fpDetect').onclick = detectFP;
+  $('fpBasic').onclick = () => buyFP('fs_basic', $('fpBasic'));
+  $('fpFull').onclick = () => buyFP('fs_full', $('fpFull'), { familyIds: pickFam('famNew') });
+}
+function famPicker(name){
+  const others = myCharts.filter(c => c.id !== current.id);
+  if(!others.length) return `<div class="sec-sub" style="text-align:left;margin:6px 0">要合參家人，請先在上方「新增命盤」建立家人的命盤</div>`;
+  return `<div class="fam">${others.map(c => `<label><input type="checkbox" name="${name}" value="${c.id}">${esc(c.name || '未命名')}</label>`).join('')}</div><div class="sec-sub" style="text-align:left;margin:0">最多再選 3 位家人</div>`;
+}
+function pickFam(name){ return [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(x => x.value).slice(0, 3); }
+
+async function loadPlanFile(e){
+  const file = e.target.files[0]; if(!file) return;
+  try{
+    let img;
+    if(file.type === 'application/pdf'){
+      if(!window.pdfjsLib){
+        await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+      const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+      const page = await pdf.getPage(1);
+      const vp = page.getViewport({ scale: 2 });
+      const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+      await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      img = cv;
+    } else {
+      img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+    }
+    FP.img = img; FP.topDir = $('fpTop').value; FP.mapping = null;
+    $('fpWrap').classList.remove('hidden'); $('fpTools').classList.remove('hidden'); $('fpBuy').classList.add('hidden'); $('fpMap').innerHTML = '';
+    drawFP(true); bindDrag();
+  }catch(err){ toast('讀取平面圖失敗，請改用 JPG／PNG 圖片'); }
+}
+// 將圖旋轉成「北朝上」再畫九宮格
+function drawFP(resetRect){
+  const cv = $('fpCanvas'), img = FP.img;
+  const ang = DIR8.indexOf(FP.topDir) * 45 * Math.PI / 180; // 圖上方為東(90°)時順時針轉 90° 使北朝上
+  const w = img.width, h = img.height;
+  const scale = Math.min(1, 1600 / Math.max(w, h));
+  const sw = w * scale, sh = h * scale;
+  const cw = Math.abs(sw * Math.cos(ang)) + Math.abs(sh * Math.sin(ang));
+  const ch = Math.abs(sw * Math.sin(ang)) + Math.abs(sh * Math.cos(ang));
+  cv.width = Math.round(cw); cv.height = Math.round(ch);
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.save(); ctx.translate(cv.width / 2, cv.height / 2); ctx.rotate(ang); ctx.drawImage(img, -sw / 2, -sh / 2, sw, sh); ctx.restore();
+  if(resetRect || !FP.rect) FP.rect = { x: cv.width * .05, y: cv.height * .05, w: cv.width * .9, h: cv.height * .9 };
+  const r = FP.rect;
+  ctx.strokeStyle = 'rgba(178,59,46,.9)'; ctx.lineWidth = Math.max(2, cv.width / 400);
+  ctx.strokeRect(r.x, r.y, r.w, r.h);
+  for(let i = 1; i < 3; i++){
+    ctx.beginPath(); ctx.moveTo(r.x + r.w * i / 3, r.y); ctx.lineTo(r.x + r.w * i / 3, r.y + r.h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r.x, r.y + r.h * i / 3); ctx.lineTo(r.x + r.w, r.y + r.h * i / 3); ctx.stroke();
+  }
+  const fs = Math.max(14, Math.min(r.w, r.h) / 14);
+  ctx.font = `bold ${fs}px "Noto Serif TC", serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  NORTH_UP.forEach((p, i) => {
+    const cx = r.x + r.w * ((i % 3) + .5) / 3, cy = r.y + r.h * (Math.floor(i / 3) + .5) / 3;
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(cx - fs * .8, cy - fs * .7, fs * 1.6, fs * 1.4);
+    ctx.fillStyle = 'rgba(178,59,46,.95)'; ctx.fillText(p, cx, cy);
+  });
+  ctx.fillStyle = 'rgba(178,59,46,.95)'; ctx.font = `bold ${fs * .8}px sans-serif`; ctx.fillText('北 ↑', cv.width / 2, fs * .7);
+}
+function bindDrag(){
+  const cv = $('fpCanvas'); let start = null;
+  const pos = (e) => { const b = cv.getBoundingClientRect(); const t = e.touches ? e.touches[0] : e; return { x: (t.clientX - b.left) * cv.width / b.width, y: (t.clientY - b.top) * cv.height / b.height }; };
+  const down = (e) => { start = pos(e); e.preventDefault(); };
+  const move = (e) => { if(!start) return; const p = pos(e); FP.rect = { x: Math.min(start.x, p.x), y: Math.min(start.y, p.y), w: Math.abs(p.x - start.x), h: Math.abs(p.y - start.y) }; drawFP(false); e.preventDefault(); };
+  const up = () => { if(start && FP.rect.w < 30){ FP.rect = null; drawFP(true); } start = null; };
+  cv.onmousedown = down; cv.onmousemove = move; window.addEventListener('mouseup', up);
+  cv.ontouchstart = down; cv.ontouchmove = move; cv.ontouchend = up;
+}
+async function detectFP(){
+  const btn = $('fpDetect'); btn.disabled = true; btn.textContent = 'AI 辨識中…';
+  try{
+    const data = $('fpCanvas').toDataURL('image/jpeg', 0.85).split(',')[1];
+    const r = await fetch('/api/floorplan', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ action:'detect', chartId: current.id, topDir: FP.topDir, image:{ mediaType:'image/jpeg', data } }) });
+    const d = await r.json();
+    if(!r.ok){ toast(d.error || '辨識失敗，請手動填寫'); FP.mapping = {}; }
+    else FP.mapping = d.mapping;
+  }catch(e){ toast('連線發生問題，請手動填寫'); FP.mapping = {}; }
+  finally{ btn.disabled = false; btn.textContent = '重新辨識'; }
+  const order = ['巽','離','坤','震','中','兌','艮','坎','乾'];
+  const dir = { 坎:'北', 艮:'東北', 震:'東', 巽:'東南', 離:'南', 坤:'西南', 兌:'西', 乾:'西北', 中:'中央' };
+  $('fpMap').innerHTML = `<div class="sec-sub" style="grid-column:1/-1;text-align:left;margin:8px 0 0">請確認各宮對應的空間，有誤可直接修改：</div>` + order.map(p => `<div><label>${p}宮・${dir[p]}</label><input class="inp" data-p="${p}" value="${esc((FP.mapping || {})[p] || '')}"></div>`).join('');
+  $('fpBuy').classList.remove('hidden');
+}
+function readMapping(){ const m = {}; document.querySelectorAll('#fpMap input[data-p]').forEach(i => m[i.dataset.p] = i.value.trim()); return m; }
+async function buyFP(plan, btn, extra){
+  extra = extra || {};
+  const isNew = !extra.floorplanId;
+  const price = plan === 'fs_full' ? (isNew ? 1000 : 1000 - ((current.floorplans.find(p => p.id === extra.floorplanId) || {}).status || { paid:0 }).paid) : 300;
+  if(!confirm(`確定使用 ${price} 點產生「${plan === 'fs_full' ? '風水完整報告' : '風水大方向'}」？`)) return;
+  const old = btn.textContent; btn.disabled = true; btn.textContent = '分析中…（約 30～60 秒）';
+  try{
+    const body = { action:'buy', chartId: current.id, plan, ...extra };
+    if(isNew){ body.mapping = readMapping(); body.topDir = FP.topDir; body.title = $('fpTitle').value.trim(); }
+    const r = await fetch('/api/floorplan', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    const d = await r.json();
+    if(!r.ok){ toast(d.code === 'insufficient_points' ? `點數不足（需要 ${d.need} 點），請先儲值` : (d.error || '分析失敗')); if(d.code === 'insufficient_points') $('topupPanel').classList.add('show'); if(d.floorplanId) await reloadCurrent(); return; }
+    toast(d.charged ? `已扣 ${d.charged} 點` : '完成');
+    FP.img = null;
+    await reloadCurrent();
+    const el = document.querySelector(`.item[data-fp="${d.floorplanId}"]`); if(el){ el.classList.add('open'); el.scrollIntoView({ behavior:'smooth' }); }
+  }catch(e){ toast('連線發生問題'); }
+  finally{ btn.disabled = false; btn.textContent = old; }
+}
+
+// ---------------- 啟動 ----------------
+(async function init(){
+  await refreshMe();
+  let pending = null;
+  try{ pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null'); sessionStorage.removeItem(PENDING_KEY); }catch(e){}
+  if(me.loggedIn){ await syncLocalToCloud(); }
+  await loadMyCharts();
+  if(pending && pending.form){
+    setForm(pending.form);
+    if(me.loggedIn){
+      const hit = myCharts.find(c => c.birth_y === pending.form.y && c.birth_m === pending.form.m && c.birth_d === pending.form.d && c.birth_h === pending.form.h && c.birth_mi === pending.form.mi && (c.name || '') === (pending.form.name || ''));
+      if(hit) return openCloud(hit.id);
+      return saveCloud(pending.form);
+    }
+    return showLocal(pending.form);
+  }
+  if(me.loggedIn && myCharts.length) return openCloud(myCharts[0].id);
+  const loc = localList(); if(loc.length){ setForm(loc[0]); showLocal(loc[0]); }
+})();
+</script>
+</body>
+</html>

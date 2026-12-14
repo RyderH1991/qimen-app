@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "api/chart-reading.js": { "maxDuration": 60 },
+    "api/floorplan.js": { "maxDuration": 60 }
+  }
+}
