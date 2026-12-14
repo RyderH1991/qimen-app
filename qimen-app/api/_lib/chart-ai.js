@@ -8,21 +8,17 @@ const E = require('../../qimen-engine.js');
 const ITEMS = {
   qimen:       { name: '奇門全盤', group: 'main' },
   bazi:        { name: '八字全盤', group: 'main' },
-  personality: { name: '個性天賦', group: 'detail' },
-  wealth:      { name: '財運', group: 'detail' },
-  career:      { name: '事業', group: 'detail' },
-  love:        { name: '感情', group: 'detail' },
-  marriage:    { name: '婚姻', group: 'detail' },
-  partner:     { name: '合作', group: 'detail' },
-  children:    { name: '子女', group: 'detail' },
-  health:      { name: '健康', group: 'detail' },
+  personality:   { name: '個性天賦', group: 'detail' },
+  wealth_career: { name: '財運事業', group: 'detail' },
+  love_marriage: { name: '婚姻感情', group: 'detail' },
+  health:        { name: '身體健康', group: 'detail' },
   noble:       { name: '貴人人際', group: 'detail' },
   study:       { name: '學業考試', group: 'detail' },
   dayun:       { name: '大運（十年運勢）', group: 'time' },
   liunian:     { name: '流年', group: 'time' }, // key 形式 liunian:2026
 };
 const DETAIL_KEYS = Object.keys(ITEMS).filter((k) => ITEMS[k].group === 'detail');
-const PRICE = { item: 80, pkg_detail: 600, pkg_full: 1000, fs_basic: 300, fs_full: 1000 };
+const PRICE = { item: 80, pkg_full: 1000, fs_basic: 300, fs_full: 1000 };
 
 function itemBase(key) { return String(key).split(':')[0]; }
 function isValidItemKey(key, nowYear) {
@@ -37,20 +33,16 @@ function isValidItemKey(key, nowYear) {
 
 /**
  * 依付款紀錄計算權限與各方案應付點數（同一張命盤，已付累計全額抵扣）
- * payments: [{ kind:'item'|'pkg_detail'|'pkg_full', item_key, points }]
+ * payments: [{ kind:'item'|'pkg_full', item_key, points }]
  */
 function entitlement(payments, nowYear) {
   const paidItems = new Set();
-  let detailPaid = 0, totalPaid = 0, hasDetail = false, hasFull = false;
+  let totalPaid = 0, hasFull = false;
   for (const p of payments || []) {
-    if (!['item', 'pkg_detail', 'pkg_full'].includes(p.kind)) continue;
+    if (!['item', 'pkg_full'].includes(p.kind)) continue;
     totalPaid += p.points;
-    if (p.kind === 'item') {
-      paidItems.add(p.item_key);
-      if (DETAIL_KEYS.includes(itemBase(p.item_key))) detailPaid += p.points;
-    }
-    if (p.kind === 'pkg_detail') { hasDetail = true; detailPaid += p.points; }
-    if (p.kind === 'pkg_full') { hasFull = true; hasDetail = true; }
+    if (p.kind === 'item') paidItems.add(p.item_key);
+    if (p.kind === 'pkg_full') hasFull = true;
   }
   const fullYears = [];
   for (let y = nowYear; y < nowYear + 10; y++) fullYears.push('liunian:' + y);
@@ -58,22 +50,16 @@ function entitlement(payments, nowYear) {
     if (paidItems.has(key)) return true;
     const base = itemBase(key);
     if (hasFull && (base !== 'liunian' || fullYears.includes(key))) return true;
-    if (hasDetail && DETAIL_KEYS.includes(base)) return true;
     return false;
   };
-  const pkgDetailPrice = hasDetail ? 0 : Math.max(0, PRICE.pkg_detail - detailPaid);
   const pkgFullPrice = hasFull ? 0 : Math.max(0, PRICE.pkg_full - totalPaid);
   // 單項價格：若再買會碰到套餐價，改為「補差額升級」
   const itemOffer = (key) => {
     if (can(key)) return { type: 'owned', price: 0 };
-    const base = itemBase(key);
     if (!hasFull && totalPaid + PRICE.item >= PRICE.pkg_full) return { type: 'upgrade_full', price: pkgFullPrice };
-    if (DETAIL_KEYS.includes(base) && !hasDetail && detailPaid + PRICE.item >= PRICE.pkg_detail) {
-      return { type: 'upgrade_detail', price: pkgDetailPrice };
-    }
     return { type: 'item', price: PRICE.item };
   };
-  return { paidItems: [...paidItems], detailPaid, totalPaid, hasDetail, hasFull, fullYears, can, itemOffer, pkgDetailPrice, pkgFullPrice };
+  return { paidItems: [...paidItems], totalPaid, hasFull, fullYears, can, itemOffer, pkgFullPrice };
 }
 
 // ---------------- 盤面工具 ----------------
@@ -195,6 +181,10 @@ function itemFacts(chart, key) {
       }
       break;
     }
+    case 'wealth_career':
+      return itemFacts(chart, 'wealth').map((x) => '［財運］' + x).concat(itemFacts(chart, 'career').map((x) => '［事業］' + x));
+    case 'love_marriage':
+      return itemFacts(chart, 'marriage');
     case 'wealth': {
       f.push(relLine(chart, '第一用神 日干宮（人）', ming, ming));
       f.push(relLine(chart, '第二用神 時干宮（入財平台）', ping, ming));
@@ -365,6 +355,8 @@ const RULES = {
   personality: '以命宮看個性特質、思想觀念、行為模式、能力天賦與做事風格；以本命星的旺衰、地利、天時看天賦能否發揮。',
   wealth: '日干為求財者本人，時干為入財平台（產品、市場、商業模式），戊為本金資產、生門為利潤、死門與生門屬土為不動產、景門為行情曝光、開門為店面、六合為合夥與員工、月干為競爭者。日剋時為努力可得財；時剋日為市場壓力大、不易得財；時生日時，平台好則財來、平台差為假機會；日生時為投入過重、難回收。平台與財星宮生比日干宮為大吉財局；剋日干、四害、反吟伏吟、入墓、空亡為財受阻。時干生戊本金增值、剋戊資金壓力；生門受生可獲利、受剋難獲利；戊遇四害虧本金、生門遇四害利潤消失、時干遇四害平台或品質問題。',
   career: '日干為自己的能力與職位，值符為公司整體、制度、上司老闆，時干為平台（部門、產品、市場、客戶、下屬），年干為高層、月干為同事與競爭者。開門為對外拓展、生門為收益：生門好開門差能賺但客源不穩，開門好生門弱忙而不賺。伏吟為氣未流動、宜觀察；反吟為變動重組。日干空亡為心已離或被邊緣化；日干四害為能力受限。日干生他人無四害有回報、有四害為人作嫁；日干剋他人為努力型成功；他人剋日干為平台不適合。小人看月干、時干：玄武造謠、騰蛇糾纏、白虎正面衝突、太陰暗算、六合加寄干團體排擠。升遷看值符加丙、太陰暗助、九天向上。日干或時干見馬星、壬、癸、九天主變動調動。換工作看日干地盤干翻至天盤之宮吉凶。',
+  wealth_career: null,
+  love_marriage: null,
   love: '以日干五合之干所在宮為對象（配偶）宮。六合正緣、太陰秘密戀情、玄武地下情、休門感情互動、丁乙桃花、壬癸情慾強；天芮感情病態、辛犯錯後悔、己多情反覆、丙爭奪曝光、丁誘惑。伏吟為卡住停滯、反吟為分合循環。對象宮見值符為控制型、空亡為心不在、寄干為心中另有人或關係未清。合不合看共振：同符號、五行互生其一即有共振；無共振即使五合也相處累、難長久。本項著重戀愛模式、桃花與感情狀態。',
   marriage: '以日干五合之干所在宮為配偶宮。六合正緣、太陰秘密戀情、玄武地下情、休門感情互動、丁乙桃花、壬癸情慾強；天芮感情病態、辛犯錯後悔、己多情反覆、丙爭奪曝光、丁誘惑。伏吟為卡住難結婚、反吟為分合循環。配偶宮見值符為控制型、空亡為名存實亡、寄干為關係未清。共振：同符號、五行互生其一即有共振；無共振即使五合也難長久。多段婚姻用翻宮：配偶宮地盤干翻至天盤之宮為第二段，再翻為第三段；請以「若婚姻有變」的假設語氣描述，不要斷言一定離婚。本項著重婚姻、配偶特質與婚姻穩定度。',
   partner: '以六合落宮為合作對象與合夥關係，看六合宮與命宮的生剋、四害、空亡：生比命宮為助力，剋命宮為合作壓力，有四害或空亡為合作有隱憂或落空。',
@@ -377,9 +369,13 @@ const RULES = {
   bazi: '依一般八字命理通用理論解讀：日主強弱、五行喜忌、十神格局、性格、事業財運感情健康大方向，並簡述大運走勢。',
 };
 
+RULES.wealth_career = '【財運】' + RULES.wealth + '\n【事業】' + RULES.career + '\n請把財運與事業合在一份報告中，分別說明再整合結論。';
+RULES.love_marriage = '【感情】' + RULES.love + '\n【婚姻】' + RULES.marriage + '\n請把感情與婚姻合在一份報告中：先談戀愛模式與桃花，再談婚姻與配偶。';
+
 const LENGTH = {
   preview: '約 150 字，一段，點出此盤最核心的特質與一個亮點，語氣吸引人進一步了解。',
   item: '約 1200～1600 字，分 4～6 段，可用【小標題】分段，不要用條列式。',
+  combo: '約 1800～2400 字，分 6～8 段，可用【小標題】分段，不要用條列式。',
 };
 
 function systemPrompt(key) {
@@ -399,12 +395,12 @@ function userPrompt(chart, key, mode) {
   const name = chart.input.name ? `「${chart.input.name}」` : '命主';
   const itemName = mode === 'preview' ? '命盤速覽' : base === 'liunian' ? `${String(key).split(':')[1]}年流年` : ITEMS[base].name;
   const parts = [];
-  parts.push(`【解讀項目】${itemName}（命主稱呼：${name}）`);
+  parts.push(`【解讀項目】${itemName}（命主姓名：${name}）`);
   parts.push(`【看盤重點（內部參考，勿在回答中提及）】\n${mode === 'preview' ? RULES.qimen : RULES[base]}`);
   if (base !== 'bazi') parts.push(`【命盤資料】\n${baseFacts(chart).join('\n')}`);
   const facts = itemFacts(chart, mode === 'preview' ? 'qimen' : key);
   if (facts.length) parts.push(`【本項目用神整理】\n${facts.join('\n')}`);
-  parts.push(`【篇幅】${mode === 'preview' ? LENGTH.preview : LENGTH.item}`);
+  parts.push(`【篇幅】${mode === 'preview' ? LENGTH.preview : ['wealth_career', 'love_marriage'].includes(base) ? LENGTH.combo : LENGTH.item}`);
   return parts.join('\n\n');
 }
 

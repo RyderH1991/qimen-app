@@ -1,9 +1,9 @@
 // api/chart-reading.js
 // 命盤 AI 解盤與購買。
-// body: { chartId, action: 'preview' | 'item' | 'pkg_detail' | 'pkg_full', itemKey }
+// body: { chartId, action: 'preview' | 'item' | 'pkg_full', itemKey }
 // - preview：每張命盤免費一次（需登入）
 // - item：已有權限直接產生（或讀取已存的報告）；沒有權限則扣 80 點；若已接近套餐價，回傳升級提示
-// - pkg_detail / pkg_full：依已付累計抵扣後扣點，之後各項目點開時才產生報告
+// - pkg_full（完整命書）：依已付累計抵扣後扣點，之後各項目點開時才產生報告
 
 const A = require('./_lib/chart-ai.js');
 const { callClaude } = require('./_lib/claude.js');
@@ -54,13 +54,13 @@ module.exports = async function handler(req, res) {
     if (!chart) return res.status(404).json({ error: '找不到這張命盤' });
 
     // ---------- 購買套餐 ----------
-    if (action === 'pkg_detail' || action === 'pkg_full') {
+    if (action === 'pkg_full') {
       const { data: pays } = await supabase.from('chart_payments').select('kind,item_key,points').eq('chart_id', chartId);
       const ent = A.entitlement(pays, nowYear);
-      if ((action === 'pkg_detail' && ent.hasDetail) || (action === 'pkg_full' && ent.hasFull)) {
+      if (ent.hasFull) {
         return res.status(200).json({ ok: true, charged: 0, pointsBalance: await balance(supabase, userId) });
       }
-      const price = action === 'pkg_detail' ? ent.pkgDetailPrice : ent.pkgFullPrice;
+      const price = ent.pkgFullPrice;
       const c = await charge(supabase, userId, chartId, action, null, price);
       if (!c.ok) return res.status(402).json({ error: '點數不足，請先儲值', code: 'insufficient_points', need: price, pointsBalance: await balance(supabase, userId) });
       return res.status(200).json({ ok: true, charged: price, pointsBalance: await balance(supabase, userId) });
@@ -95,7 +95,7 @@ module.exports = async function handler(req, res) {
       content = await callClaude({
         system: A.systemPrompt(key),
         user: A.userPrompt(chart, key, action === 'preview' ? 'preview' : 'item'),
-        maxTokens: action === 'preview' ? 600 : 4000,
+        maxTokens: action === 'preview' ? 600 : 5000,
       });
     } catch (e) {
       console.error('AI error:', e);

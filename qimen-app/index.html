@@ -95,7 +95,7 @@
   .cell .yin{ font-size:10px; color:var(--ink-faint); }
   .gan.xing{ color:var(--orange); } .gan.mu{ color:var(--cyan); }
   .door.po{ color:var(--red) !important; }
-    .cell .kong{ margin-left:6px; font-size:.85em; color:#8a8577; }
+  .cell .kong{ margin-left:6px; font-size:.85em; color:#8a8577; }
   .foot{ display:flex; justify-content:space-between; align-items:center; min-height:16px; }
   .badges{ display:flex; gap:3px; }
   .badge{ font-size:9.5px; padding:0 5px; line-height:15px; border-radius:999px; border:1px solid var(--gold-dim); color:var(--gold-hi); background:rgba(7,7,10,.7); }
@@ -191,8 +191,8 @@
   <div class="card" id="formCard">
     <div class="form-grid">
       <div>
-        <label class="f">稱呼</label>
-        <input class="inp" id="fName" maxlength="20" placeholder="例：我、媽媽、小美">
+        <label class="f">姓名</label>
+        <input class="inp" id="fName" maxlength="20" placeholder="例：王小明">
       </div>
       <div>
         <label class="f">性別</label>
@@ -426,7 +426,6 @@ function renderAll(){
     const p = c.palaces[n];
     const badges = [n === kp.ming ? '<span class="badge">命</span>' : '', n === kp.ping ? '<span class="badge">台</span>' : '', p.ma ? '<span class="badge ma">馬</span>' : ''].join('');
     return `<div class="cell ${n === kp.ming ? 'ming' : ''} ${n === kp.ping ? 'ping' : ''}">
-      
       <div class="pn"><b>${p.name}</b>・${p.dir}</div>
       <div class="god">${p.god}${p.kong ? '<span class="kong">◎</span>' : ''}</div>
       <div class="row"><span>${ganHtml(p.tian)}</span><span class="lbl">${p.star}</span></div>
@@ -445,8 +444,8 @@ function renderAll(){
 // ---------------- AI 解盤 ----------------
 const ITEMS = [
   ['main','qimen','奇門全盤'],['main','bazi','八字全盤'],
-  ['detail','personality','個性天賦'],['detail','wealth','財運'],['detail','career','事業'],['detail','love','感情'],['detail','marriage','婚姻'],
-  ['detail','partner','合作'],['detail','children','子女'],['detail','health','健康'],['detail','noble','貴人人際'],['detail','study','學業考試'],
+  ['detail','personality','個性天賦'],['detail','wealth_career','財運事業'],['detail','love_marriage','婚姻感情'],
+  ['detail','health','身體健康'],['detail','noble','貴人人際'],['detail','study','學業考試'],
   ['time','dayun','大運（十年運勢）'],
 ];
 function reportHtml(text){
@@ -470,7 +469,6 @@ function renderAI(){
     const o = ent.offers[k];
     if(rep[k]) return ['已解盤', '查看', true];
     if(o.type === 'owned') return ['已購買', '產生報告', true];
-    if(o.type === 'upgrade_detail') return [`補 ${o.price} 點解鎖全部細看`, '升級', false];
     if(o.type === 'upgrade_full') return [`補 ${o.price} 點升級完整命書`, '升級', false];
     return [`${o.price} 點`, '解盤', false];
   };
@@ -481,10 +479,8 @@ function renderAI(){
   html += rep.preview
     ? `<div class="preview-box"><div class="grp-title" style="margin-top:0">命盤速覽</div>${reportHtml(rep.preview)}</div>`
     : `<div class="preview-box" style="text-align:center"><button class="btn-ghost" id="btnPreview">免費領取命盤速覽</button></div>`;
-  html += `<div class="pkgs">
-    <div class="pkg"><div class="n">細看全項目</div><div class="d">個性天賦、財運、事業、感情、婚姻、合作、子女、健康、貴人人際、學業考試，共 10 項加長版</div>
-      <div class="p">${ent.hasDetail ? '已購買' : `${ent.pkgDetailPrice} 點${ent.pkgDetailPrice < 600 ? '<s>600</s>' : ''}`}（單買 800）</div>${pkgBtn(ent.hasDetail, ent.pkgDetailPrice, 'pkg_detail')}</div>
-    <div class="pkg"><div class="n">完整命書</div><div class="d">全部 14 項＋目前這步大運＋未來 10 年流年逐年解析</div>
+  html += `<div class="pkgs" style="grid-template-columns:1fr">
+    <div class="pkg"><div class="n">完整命書</div><div class="d">奇門全盤、八字全盤、個性天賦、財運事業、婚姻感情、身體健康、貴人人際、學業考試、大運，加上未來 10 年流年逐年解析</div>
       <div class="p">${ent.hasFull ? '已購買' : `${ent.pkgFullPrice} 點${ent.pkgFullPrice < 1000 ? '<s>1000</s>' : ''}`}</div>${pkgBtn(ent.hasFull, ent.pkgFullPrice, 'pkg_full')}</div>
   </div>`;
   if(ent.totalPaid > 0 && !ent.hasFull) html += `<div class="sec-sub">這張命盤已付 ${ent.totalPaid} 點，升級套餐時全額抵扣</div>`;
@@ -501,7 +497,6 @@ function renderAI(){
     const k = b.dataset.act, el = b.closest('.item');
     if(rep[k]){ el.classList.toggle('open'); return; }
     const o = ent.offers[k];
-    if(o.type === 'upgrade_detail') return buyPkg('pkg_detail', b);
     if(o.type === 'upgrade_full') return buyPkg('pkg_full', b);
     if(o.type === 'item' && !confirm(`確定使用 ${o.price} 點解盤「${el.querySelector('.nm').textContent}」？`)) return;
     runItem(k, b);
@@ -518,7 +513,7 @@ async function runItem(k, btn){
     const r = await fetch('/api/chart-reading', { method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({ chartId: current.id, action: k === 'preview' ? 'preview' : 'item', itemKey: k }) });
     const d = await r.json();
-    if(r.status === 409 && d.code === 'upgrade'){ return buyPkg(d.offer.type === 'upgrade_full' ? 'pkg_full' : 'pkg_detail', btn); }
+    if(r.status === 409 && d.code === 'upgrade'){ return buyPkg('pkg_full', btn); }
     if(!r.ok){ toast(d.code === 'insufficient_points' ? `點數不足（需要 ${d.need} 點），請先儲值` : (d.error || '解盤失敗')); if(d.code === 'insufficient_points') $('topupPanel').classList.add('show'); return; }
     if(d.charged) toast(`已扣 ${d.charged} 點`);
     await reloadCurrent(k);
@@ -527,8 +522,8 @@ async function runItem(k, btn){
 }
 async function buyPkg(kind, btn){
   const ent = current.entitlement;
-  const price = kind === 'pkg_detail' ? ent.pkgDetailPrice : ent.pkgFullPrice;
-  const name = kind === 'pkg_detail' ? '細看全項目' : '完整命書';
+  const price = ent.pkgFullPrice;
+  const name = '完整命書';
   if(!confirm(`${ent.totalPaid ? `已付 ${ent.totalPaid} 點全額抵扣，` : ''}購買「${name}」需 ${price} 點，確定購買？\n購買後各項目點開即可產生報告。`)) return;
   btn.disabled = true;
   try{

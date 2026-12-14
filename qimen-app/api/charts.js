@@ -47,8 +47,7 @@ async function detail(supabase, userId, id) {
   return {
     id: row.id, name: row.name, chart,
     entitlement: {
-      detailPaid: ent.detailPaid, totalPaid: ent.totalPaid, hasDetail: ent.hasDetail, hasFull: ent.hasFull,
-      pkgDetailPrice: ent.pkgDetailPrice, pkgFullPrice: ent.pkgFullPrice, offers,
+      totalPaid: ent.totalPaid, hasFull: ent.hasFull, pkgFullPrice: ent.pkgFullPrice, offers,
     },
     reports: Object.fromEntries((reps || []).map((r) => [r.item_key, r.content])),
     floorplans: (plans || []).map((p) => ({ ...p, status: fsPaid[p.id] || { basic: false, full: false, paid: 0 } })),
