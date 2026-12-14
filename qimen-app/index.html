@@ -67,10 +67,11 @@
   .msg{ text-align:center; font-size:12.5px; color:var(--orange); margin-top:10px; min-height:1em; }
 
   /* 命盤清單 */
-  .mycharts{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:22px; }
-  .chip{ background:var(--surface); border:1px solid var(--line); color:var(--ink-dim); border-radius:999px; padding:6px 14px; font-size:12px; cursor:pointer; font-family:inherit; }
-  .chip.on{ border-color:var(--gold-dim); color:var(--gold-hi); background:rgba(183,146,74,.08); }
-  .chip.add{ border-style:dashed; }
+  .switcher{ display:flex; gap:8px; align-items:center; margin-bottom:18px; }
+  .switcher select{ flex:1; min-width:0; }
+  .switcher .btn-ghost{ white-space:nowrap; padding:9px 14px; font-size:12px; }
+  .btn-del{ border-color:var(--line) !important; color:var(--ink-faint) !important; }
+  .btn-del:hover{ border-color:var(--red) !important; color:var(--red) !important; }
 
   /* 命盤資訊 */
   .info{ font-size:12.5px; color:var(--ink-dim); line-height:1.9; text-align:center; }
@@ -139,15 +140,6 @@
   .preview-box{ border:1px dashed var(--gold-dim); border-radius:14px; padding:14px 16px; font-size:13.5px; line-height:1.9; margin-bottom:16px; }
   .loginhint{ text-align:center; font-size:12.5px; color:var(--ink-dim); padding:14px; border:1px dashed var(--line); border-radius:12px; }
 
-  /* 平面圖 */
-  .fp-steps{ font-size:12.5px; color:var(--ink-dim); line-height:1.8; }
-  .fp-canvas-wrap{ position:relative; margin:12px 0; touch-action:none; }
-  .fp-canvas-wrap canvas{ width:100%; height:auto; display:block; border-radius:10px; background:#fff; }
-  .mapgrid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
-  .mapgrid label{ font-size:11.5px; color:var(--ink-dim); }
-  .fam{ display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; font-size:12.5px; }
-  .fam label{ display:inline-flex; gap:6px; align-items:center; border:1px solid var(--line); border-radius:999px; padding:5px 12px; }
-
   .toast{ position:fixed; left:50%; bottom:26px; transform:translateX(-50%); background:#1d1b16; border:1px solid var(--gold-dim); color:var(--ink); padding:10px 18px; border-radius:999px; font-size:13px; z-index:99; display:none; max-width:90vw; text-align:center; }
   .toast.show{ display:block; }
   .hidden{ display:none !important; }
@@ -186,7 +178,11 @@
     <div class="sub">輸入出生時間，排出一生的奇門終生盤</div>
   </header>
 
-  <div class="mycharts" id="myCharts"></div>
+  <div class="switcher hidden" id="switcher">
+    <select class="inp" id="chartSel"></select>
+    <button class="btn-ghost btn-del" id="btnDel" title="刪除這張命盤">刪除</button>
+    <button class="btn-ghost" id="btnNew">＋ 新增命盤</button>
+  </div>
 
   <div class="card" id="formCard">
     <div class="form-grid">
@@ -243,9 +239,6 @@
     <div class="sec-sub">每份皆為完整加長版報告，已購買的內容永久保存、重看不扣點</div>
     <div id="aiArea"></div>
 
-    <h2 class="sec">住宅平面圖風水</h2>
-    <div class="sec-sub">上傳住家平面圖，以這張命盤為宅主，分析各方位空間的運用建議</div>
-    <div id="fpArea"></div>
   </div>
 
   <div class="ad-banner">
@@ -359,19 +352,56 @@ async function loadMyCharts(){
   try{ const r = await fetch('/api/charts'); const d = await r.json(); myCharts = d.charts || []; }catch(e){ myCharts = []; }
   renderChips();
 }
+const SEEN_KEY = 'qimen_chart_seen';
+function seenMap(){ try{ return JSON.parse(localStorage.getItem(SEEN_KEY) || '{}'); }catch(e){ return {}; } }
+function markSeen(key){ const m = seenMap(); m[key] = Date.now(); try{ localStorage.setItem(SEEN_KEY, JSON.stringify(m)); }catch(e){} }
+function showForm(show){ $('formCard').classList.toggle('hidden', !show); }
 function renderChips(){
-  const wrap = $('myCharts');
+  const sel = $('chartSel'), seen = seenMap();
+  let opts = [];
   if(me.loggedIn){
-    wrap.innerHTML = myCharts.map(c => `<button class="chip ${current && current.id === c.id ? 'on':''}" data-id="${c.id}">${esc(c.name || '未命名')}　${c.birth_y}/${c.birth_m}/${c.birth_d}</button>`).join('')
-      + `<button class="chip add" id="chipNew">＋ 新增命盤</button>`;
+    opts = myCharts.map(c => ({ key:'c:' + c.id, label:`${c.name || '未命名'}　${c.birth_y}/${c.birth_m}/${c.birth_d}`, t: seen['c:' + c.id] || 0, created: c.created_at }));
   } else {
-    const list = localList();
-    wrap.innerHTML = list.map((c,i) => `<button class="chip" data-local="${i}">${esc(c.name || '未命名')}　${c.y}/${c.m}/${c.d}</button>`).join('')
-      + (list.length ? `<button class="chip add" id="chipNew">＋ 新增命盤</button>` : '');
+    opts = localList().map((c, i) => ({ key:'l:' + i, label:`${c.name || '未命名'}　${c.y}/${c.m}/${c.d}`, t: seen['l:' + JSON.stringify(c)] || 0 }));
   }
-  wrap.querySelectorAll('.chip[data-id]').forEach(b => b.onclick = () => openCloud(b.dataset.id));
-  wrap.querySelectorAll('.chip[data-local]').forEach(b => b.onclick = () => { const inp = localList()[+b.dataset.local]; setForm(inp); showLocal(inp); });
-  const nb = $('chipNew'); if(nb) nb.onclick = () => { current = null; setForm({ place:'TPE' }); $('fDate').value=''; $('fTime').value=''; $('result').classList.add('hidden'); $('formCard').scrollIntoView({ behavior:'smooth' }); renderChips(); };
+  opts.sort((a, b) => (b.t - a.t) || String(b.created || '').localeCompare(String(a.created || '')));
+  $('switcher').classList.toggle('hidden', !opts.length);
+  const curKey = current ? (current.id ? 'c:' + current.id : current.localKey) : '';
+  sel.innerHTML = (curKey ? '' : '<option value="">選擇命盤…</option>') + opts.map(o => `<option value="${o.key}" ${o.key === curKey ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
+  $('btnDel').classList.toggle('hidden', !curKey);
+  if(!opts.length) showForm(true);
+}
+$('chartSel').onchange = () => {
+  const v = $('chartSel').value; if(!v) return;
+  if(v.startsWith('c:')) openCloud(v.slice(2));
+  else { const inp = localList()[+v.slice(2)]; setForm(inp); showLocal(inp); }
+};
+$('btnNew').onclick = () => {
+  current = null; setForm({ place:'TPE' }); $('fDate').value = ''; $('fTime').value = ''; $('fName').value = '';
+  $('result').classList.add('hidden'); showForm(true); renderChips();
+  $('formCard').scrollIntoView({ behavior:'smooth' });
+};
+$('btnDel').onclick = async () => {
+  if(!current) return;
+  if(current.id){
+    if(!confirm(`確定刪除「${current.chart.input.name || '未命名'}」的命盤？\n這張命盤已購買的解盤報告也會一起刪除，無法復原。`)) return;
+    const r = await fetch('/api/charts?id=' + encodeURIComponent(current.id), { method:'DELETE' });
+    if(!r.ok){ toast('刪除失敗，請稍後再試'); return; }
+    current = null; await loadMyCharts();
+    if(myCharts.length) return openCloud(pickRecent());
+  } else {
+    if(!confirm('確定刪除這張命盤？')) return;
+    const key = current.localKey; const idx = +key.slice(2);
+    const list = localList(); list.splice(idx, 1); try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(list)); }catch(e){}
+    current = null;
+    if(list.length){ setForm(list[0]); showLocal(list[0]); return; }
+  }
+  $('result').classList.add('hidden'); showForm(true); renderChips(); toast('已刪除');
+};
+function pickRecent(){
+  const seen = seenMap();
+  const s = myCharts.slice().sort((a, b) => ((seen['c:' + b.id] || 0) - (seen['c:' + a.id] || 0)) || String(b.created_at).localeCompare(String(a.created_at)));
+  return s[0].id;
 }
 
 // ---------------- 排盤 ----------------
@@ -379,7 +409,7 @@ $('btnCompute').onclick = async () => {
   const f = readForm();
   if(f.err){ $('formMsg').textContent = f.err; return; }
   $('formMsg').textContent = '';
-  if(!me.loggedIn){ saveLocal(f); showLocal(f); renderChips(); return; }
+  if(!me.loggedIn){ saveLocal(f); showLocal(f); return; }
   await saveCloud(f);
 };
 async function saveCloud(f){
@@ -388,7 +418,7 @@ async function saveCloud(f){
     const r = await fetch('/api/charts', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(f) });
     const d = await r.json();
     if(!r.ok){ $('formMsg').textContent = d.error || '排盤失敗'; return; }
-    current = d; await loadMyCharts(); renderAll();
+    current = d; markSeen('c:' + d.id); await loadMyCharts(); showForm(false); renderAll();
   }catch(e){ $('formMsg').textContent = '連線發生問題，請再試一次'; }
   finally{ $('btnCompute').disabled = false; }
 }
@@ -396,15 +426,17 @@ async function saveCloud(f){
 function showLocal(input){
   try{
     const chart = E.computeChart({ ...input, nowYear: new Date().getFullYear() });
-    current = { local:true, chart: JSON.parse(JSON.stringify(chart)) };
-    renderAll();
+    const idx = localList().findIndex(x => JSON.stringify(x) === JSON.stringify(input));
+    current = { local:true, localKey: 'l:' + Math.max(0, idx), chart: JSON.parse(JSON.stringify(chart)) };
+    markSeen('l:' + JSON.stringify(input));
+    showForm(false); renderChips(); renderAll();
   }catch(e){ $('formMsg').textContent = '排盤失敗：' + e.message; }
 }
 async function openCloud(id){
   try{
     const r = await fetch('/api/charts?id=' + encodeURIComponent(id)); const d = await r.json();
     if(!r.ok){ toast(d.error || '讀取失敗'); return; }
-    current = d; setForm({ ...d.chart.input }); renderChips(); renderAll();
+    current = d; markSeen('c:' + d.id); setForm({ ...d.chart.input }); showForm(false); renderChips(); renderAll();
   }catch(e){ toast('連線發生問題'); }
 }
 
@@ -438,7 +470,7 @@ function renderAll(){
     const nowY = new Date().getFullYear();
     $('yun').innerHTML = c.bazi.list.map(d => `<div class="y ${nowY >= d.startYear && nowY <= d.endYear ? 'now' : ''}"><div class="gz">${d.ganZhi}</div>${d.startAge}–${d.endAge}歲<br>${d.startYear}</div>`).join('');
   }
-  renderAI(); renderFP();
+  renderAI();
 }
 
 // ---------------- AI 解盤 ----------------
@@ -537,165 +569,7 @@ async function buyPkg(kind, btn){
 }
 async function reloadCurrent(openKey){
   const r = await fetch('/api/charts?id=' + encodeURIComponent(current.id)); const d = await r.json();
-  if(r.ok){ current = d; renderAI(); renderFP(); refreshMe(); if(openKey){ const el = document.querySelector(`.item[data-k="${openKey}"]`); if(el){ el.classList.add('open'); el.scrollIntoView({ behavior:'smooth', block:'start' }); } } }
-}
-
-// ---------------- 平面圖風水 ----------------
-const DIR8 = ['北','東北','東','東南','南','西南','西','西北'];
-// 北朝上時，3x3 格（左上→右下）對應的宮
-const NORTH_UP = ['乾','坎','艮','兌','中','震','坤','離','巽'];
-const FP = { img:null, rot:0, rect:null, canvas:null, mapping:null, topDir:'北' };
-function renderFP(){
-  const area = $('fpArea');
-  if(!me.loggedIn || current.local){
-    area.innerHTML = `<div class="loginhint">登入並排出命盤後即可使用。風水大方向 300 點／風水完整報告 1000 點（含全家最多 4 人合參、各房間逐一建議）。</div>`;
-    return;
-  }
-  const plans = current.floorplans || [], rep = current.reports || {};
-  let html = plans.map(p => {
-    const b = rep['fs_basic:' + p.id], f = rep['fs_full:' + p.id];
-    const up = p.status.full ? '' : `<button class="btn-ghost" data-up="${p.id}">${p.status.basic ? `補 ${1000 - p.status.paid} 點升級完整報告` : '產生風水大方向（300 點）'}</button>`;
-    return `<div class="item" data-fp="${p.id}"><div class="hd"><span class="nm">${esc(p.title || '平面圖')}</span><span class="st">${p.status.full ? '完整報告' : p.status.basic ? '大方向' : ''}</span><button class="btn-ghost" data-view="${p.id}">查看</button></div>
-      <div class="bd">${f ? reportHtml(f) : b ? reportHtml(b) : ''}<div style="margin-top:10px">${up}</div>${p.status.full ? '' : famPicker('fam_' + p.id)}</div></div>`;
-  }).join('');
-  html += `<div class="card" style="margin-top:12px">
-    <div class="fp-steps">① 上傳平面圖（圖片或 PDF）　② 選擇圖面上方的方位　③ 拖曳框選房屋範圍　④ AI 辨識各宮空間並確認（免費）　⑤ 選擇方案產生分析</div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center">
-      <input type="file" id="fpFile" accept="image/*,application/pdf" class="inp" style="max-width:260px">
-      <label class="f" style="margin:0">圖面上方是</label>
-      <select class="inp" id="fpTop" style="max-width:110px">${DIR8.map(d => `<option>${d}</option>`).join('')}</select>
-    </div>
-    <div class="fp-canvas-wrap hidden" id="fpWrap"><canvas id="fpCanvas"></canvas></div>
-    <div id="fpTools" class="hidden">
-      <div class="sec-sub" style="margin:4px 0">在圖上拖曳，框出房屋外框（不含外面空地）</div>
-      <button class="btn-ghost" id="fpDetect">AI 辨識各宮空間（免費）</button>
-      <div class="mapgrid" id="fpMap"></div>
-      <div id="fpBuy" class="hidden" style="margin-top:14px">
-        <input class="inp" id="fpTitle" placeholder="平面圖名稱（例：台北住家）" maxlength="30" style="margin-bottom:10px">
-        <div class="pkgs">
-          <div class="pkg"><div class="n">風水大方向</div><div class="d">宅主命盤合參、主要動線、四害方位須避免的用途</div><div class="p">300 點</div><button class="btn-ghost" id="fpBasic">購買並分析</button></div>
-          <div class="pkg"><div class="n">風水完整報告</div><div class="d">加長版＋全家命盤合參（最多 4 人）＋各房間逐一建議</div><div class="p">1000 點</div>${famPicker('famNew')}<button class="btn-ghost" id="fpFull">購買並分析</button></div>
-        </div>
-      </div>
-    </div>
-  </div>`;
-  area.innerHTML = html;
-  area.querySelectorAll('[data-view]').forEach(b => b.onclick = () => b.closest('.item').classList.toggle('open'));
-  area.querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
-    const p = plans.find(x => x.id === b.dataset.up);
-    const plan = p.status.basic ? 'fs_full' : 'fs_basic';
-    buyFP(plan, b, { floorplanId: p.id, familyIds: pickFam('fam_' + p.id) });
-  });
-  $('fpFile').onchange = loadPlanFile;
-  $('fpTop').onchange = () => { FP.topDir = $('fpTop').value; if(FP.img) drawFP(true); };
-  $('fpDetect').onclick = detectFP;
-  $('fpBasic').onclick = () => buyFP('fs_basic', $('fpBasic'));
-  $('fpFull').onclick = () => buyFP('fs_full', $('fpFull'), { familyIds: pickFam('famNew') });
-}
-function famPicker(name){
-  const others = myCharts.filter(c => c.id !== current.id);
-  if(!others.length) return `<div class="sec-sub" style="text-align:left;margin:6px 0">要合參家人，請先在上方「新增命盤」建立家人的命盤</div>`;
-  return `<div class="fam">${others.map(c => `<label><input type="checkbox" name="${name}" value="${c.id}">${esc(c.name || '未命名')}</label>`).join('')}</div><div class="sec-sub" style="text-align:left;margin:0">最多再選 3 位家人</div>`;
-}
-function pickFam(name){ return [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(x => x.value).slice(0, 3); }
-
-async function loadPlanFile(e){
-  const file = e.target.files[0]; if(!file) return;
-  try{
-    let img;
-    if(file.type === 'application/pdf'){
-      if(!window.pdfjsLib){
-        await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      }
-      const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-      const page = await pdf.getPage(1);
-      const vp = page.getViewport({ scale: 2 });
-      const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
-      await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
-      img = cv;
-    } else {
-      img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
-    }
-    FP.img = img; FP.topDir = $('fpTop').value; FP.mapping = null;
-    $('fpWrap').classList.remove('hidden'); $('fpTools').classList.remove('hidden'); $('fpBuy').classList.add('hidden'); $('fpMap').innerHTML = '';
-    drawFP(true); bindDrag();
-  }catch(err){ toast('讀取平面圖失敗，請改用 JPG／PNG 圖片'); }
-}
-// 將圖旋轉成「北朝上」再畫九宮格
-function drawFP(resetRect){
-  const cv = $('fpCanvas'), img = FP.img;
-  const ang = DIR8.indexOf(FP.topDir) * 45 * Math.PI / 180; // 圖上方為東(90°)時順時針轉 90° 使北朝上
-  const w = img.width, h = img.height;
-  const scale = Math.min(1, 1600 / Math.max(w, h));
-  const sw = w * scale, sh = h * scale;
-  const cw = Math.abs(sw * Math.cos(ang)) + Math.abs(sh * Math.sin(ang));
-  const ch = Math.abs(sw * Math.sin(ang)) + Math.abs(sh * Math.cos(ang));
-  cv.width = Math.round(cw); cv.height = Math.round(ch);
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
-  ctx.save(); ctx.translate(cv.width / 2, cv.height / 2); ctx.rotate(ang); ctx.drawImage(img, -sw / 2, -sh / 2, sw, sh); ctx.restore();
-  if(resetRect || !FP.rect) FP.rect = { x: cv.width * .05, y: cv.height * .05, w: cv.width * .9, h: cv.height * .9 };
-  const r = FP.rect;
-  ctx.strokeStyle = 'rgba(178,59,46,.9)'; ctx.lineWidth = Math.max(2, cv.width / 400);
-  ctx.strokeRect(r.x, r.y, r.w, r.h);
-  for(let i = 1; i < 3; i++){
-    ctx.beginPath(); ctx.moveTo(r.x + r.w * i / 3, r.y); ctx.lineTo(r.x + r.w * i / 3, r.y + r.h); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(r.x, r.y + r.h * i / 3); ctx.lineTo(r.x + r.w, r.y + r.h * i / 3); ctx.stroke();
-  }
-  const fs = Math.max(14, Math.min(r.w, r.h) / 14);
-  ctx.font = `bold ${fs}px "Noto Serif TC", serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  NORTH_UP.forEach((p, i) => {
-    const cx = r.x + r.w * ((i % 3) + .5) / 3, cy = r.y + r.h * (Math.floor(i / 3) + .5) / 3;
-    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(cx - fs * .8, cy - fs * .7, fs * 1.6, fs * 1.4);
-    ctx.fillStyle = 'rgba(178,59,46,.95)'; ctx.fillText(p, cx, cy);
-  });
-  ctx.fillStyle = 'rgba(178,59,46,.95)'; ctx.font = `bold ${fs * .8}px sans-serif`; ctx.fillText('北 ↑', cv.width / 2, fs * .7);
-}
-function bindDrag(){
-  const cv = $('fpCanvas'); let start = null;
-  const pos = (e) => { const b = cv.getBoundingClientRect(); const t = e.touches ? e.touches[0] : e; return { x: (t.clientX - b.left) * cv.width / b.width, y: (t.clientY - b.top) * cv.height / b.height }; };
-  const down = (e) => { start = pos(e); e.preventDefault(); };
-  const move = (e) => { if(!start) return; const p = pos(e); FP.rect = { x: Math.min(start.x, p.x), y: Math.min(start.y, p.y), w: Math.abs(p.x - start.x), h: Math.abs(p.y - start.y) }; drawFP(false); e.preventDefault(); };
-  const up = () => { if(start && FP.rect.w < 30){ FP.rect = null; drawFP(true); } start = null; };
-  cv.onmousedown = down; cv.onmousemove = move; window.addEventListener('mouseup', up);
-  cv.ontouchstart = down; cv.ontouchmove = move; cv.ontouchend = up;
-}
-async function detectFP(){
-  const btn = $('fpDetect'); btn.disabled = true; btn.textContent = 'AI 辨識中…';
-  try{
-    const data = $('fpCanvas').toDataURL('image/jpeg', 0.85).split(',')[1];
-    const r = await fetch('/api/floorplan', { method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ action:'detect', chartId: current.id, topDir: FP.topDir, image:{ mediaType:'image/jpeg', data } }) });
-    const d = await r.json();
-    if(!r.ok){ toast(d.error || '辨識失敗，請手動填寫'); FP.mapping = {}; }
-    else FP.mapping = d.mapping;
-  }catch(e){ toast('連線發生問題，請手動填寫'); FP.mapping = {}; }
-  finally{ btn.disabled = false; btn.textContent = '重新辨識'; }
-  const order = ['巽','離','坤','震','中','兌','艮','坎','乾'];
-  const dir = { 坎:'北', 艮:'東北', 震:'東', 巽:'東南', 離:'南', 坤:'西南', 兌:'西', 乾:'西北', 中:'中央' };
-  $('fpMap').innerHTML = `<div class="sec-sub" style="grid-column:1/-1;text-align:left;margin:8px 0 0">請確認各宮對應的空間，有誤可直接修改：</div>` + order.map(p => `<div><label>${p}宮・${dir[p]}</label><input class="inp" data-p="${p}" value="${esc((FP.mapping || {})[p] || '')}"></div>`).join('');
-  $('fpBuy').classList.remove('hidden');
-}
-function readMapping(){ const m = {}; document.querySelectorAll('#fpMap input[data-p]').forEach(i => m[i.dataset.p] = i.value.trim()); return m; }
-async function buyFP(plan, btn, extra){
-  extra = extra || {};
-  const isNew = !extra.floorplanId;
-  const price = plan === 'fs_full' ? (isNew ? 1000 : 1000 - ((current.floorplans.find(p => p.id === extra.floorplanId) || {}).status || { paid:0 }).paid) : 300;
-  if(!confirm(`確定使用 ${price} 點產生「${plan === 'fs_full' ? '風水完整報告' : '風水大方向'}」？`)) return;
-  const old = btn.textContent; btn.disabled = true; btn.textContent = '分析中…（約 30～60 秒）';
-  try{
-    const body = { action:'buy', chartId: current.id, plan, ...extra };
-    if(isNew){ body.mapping = readMapping(); body.topDir = FP.topDir; body.title = $('fpTitle').value.trim(); }
-    const r = await fetch('/api/floorplan', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
-    const d = await r.json();
-    if(!r.ok){ toast(d.code === 'insufficient_points' ? `點數不足（需要 ${d.need} 點），請先儲值` : (d.error || '分析失敗')); if(d.code === 'insufficient_points') $('topupPanel').classList.add('show'); if(d.floorplanId) await reloadCurrent(); return; }
-    toast(d.charged ? `已扣 ${d.charged} 點` : '完成');
-    FP.img = null;
-    await reloadCurrent();
-    const el = document.querySelector(`.item[data-fp="${d.floorplanId}"]`); if(el){ el.classList.add('open'); el.scrollIntoView({ behavior:'smooth' }); }
-  }catch(e){ toast('連線發生問題'); }
-  finally{ btn.disabled = false; btn.textContent = old; }
+  if(r.ok){ current = d; renderAI(); refreshMe(); if(openKey){ const el = document.querySelector(`.item[data-k="${openKey}"]`); if(el){ el.classList.add('open'); el.scrollIntoView({ behavior:'smooth', block:'start' }); } } }
 }
 
 // ---------------- 啟動 ----------------
@@ -714,8 +588,8 @@ async function buyFP(plan, btn, extra){
     }
     return showLocal(pending.form);
   }
-  if(me.loggedIn && myCharts.length) return openCloud(myCharts[0].id);
-  const loc = localList(); if(loc.length){ setForm(loc[0]); showLocal(loc[0]); }
+  if(me.loggedIn && myCharts.length) return openCloud(pickRecent());
+  const loc = localList(); if(loc.length){ const seen = seenMap(); const best = loc.slice().sort((a, b) => (seen['l:' + JSON.stringify(b)] || 0) - (seen['l:' + JSON.stringify(a)] || 0))[0]; setForm(best); showLocal(best); }
 })();
 </script>
 </body>
