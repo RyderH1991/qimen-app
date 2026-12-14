@@ -100,11 +100,13 @@ module.exports = async function handler(req, res) {
     );
 
     res.setHeader('Set-Cookie', [
-      `line_oauth_state=; Path=/; HttpOnly; Max-Age=0`,
+           `line_oauth_state=; Path=/; HttpOnly; Max-Age=0`,
+      `login_next=; Path=/; HttpOnly; Max-Age=0`,
       `qimen_session=${sessionToken}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}`,
     ]);
 
-    return redirectHome('/');
+        const next = /^\/(?!\/)[\w\-./]*$/.test(cookies.login_next || '') ? cookies.login_next : '/';
+    return redirectHome(next);
   } catch (err) {
     console.error('LINE callback error:', err);
     return redirectHome('/?login_error=server_error');
