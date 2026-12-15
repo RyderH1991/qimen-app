@@ -132,8 +132,14 @@
   .item .hd button{ white-space:nowrap; }
   .item .bd{ display:none; padding:4px 16px 16px; font-size:13.5px; line-height:1.95; color:var(--ink); }
   .item.open .bd{ display:block; }
-  .item .bd h4{ font-family:"Noto Serif TC",serif; color:var(--gold-hi); font-size:14.5px; margin:14px 0 4px; font-weight:600; }
-  .item .bd p{ margin:0 0 10px; }
+  .item .bd h4, .preview-box h4{ font-family:"Noto Serif TC",serif; color:var(--gold-hi); font-size:14.5px; margin:18px 0 6px; font-weight:600; padding-bottom:4px; border-bottom:1px solid var(--line); }
+  .item .bd p, .preview-box p{ margin:0 0 10px; }
+  .item .bd ul, .preview-box ul{ margin:0 0 12px; padding-left:1.2em; }
+  .item .bd li, .preview-box li{ margin:4px 0; }
+  .item .bd li::marker, .preview-box li::marker{ color:var(--gold); }
+  .status{ display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin:6px 0 6px; padding:10px 14px; border:1px solid var(--gold-dim); border-radius:12px; background:rgba(183,146,74,.07); }
+  .status .stars{ color:var(--gold-hi); font-size:18px; letter-spacing:.08em; }
+  .status .stname{ font-family:"Noto Serif TC",serif; font-size:17px; color:var(--gold-hi); letter-spacing:.1em; }
   .owned{ color:var(--gold-hi) !important; }
   .grp-title{ font-size:11.5px; color:var(--ink-faint); letter-spacing:.3em; margin:16px 2px 8px; }
   .years{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
@@ -481,12 +487,27 @@ const ITEMS = [
   ['time','dayun','大運（十年運勢）'],
 ];
 function reportHtml(text){
-  return String(text || '').split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => {
-    const m = l.match(/^【(.+?)】\s*(.*)$/);
-    if(m) return `<h4>${esc(m[1])}</h4>${m[2] ? `<p>${esc(m[2])}</p>` : ''}`;
-    if(/^#{1,4}\s/.test(l)) return `<h4>${esc(l.replace(/^#+\s*/, ''))}</h4>`;
-    return `<p>${esc(l.replace(/\*\*/g, ''))}</p>`;
-  }).join('');
+  const lines = String(text || '').replace(/\*\*/g, '').split(/\n+/).map(l => l.trim()).filter(Boolean);
+  let html = '', list = [];
+  const flush = () => { if(list.length){ html += `<ul>${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`; list = []; } };
+  for(const l of lines){
+    const b = l.match(/^(?:[・•●·]|[-*]\s|\d+[.、)]\s*)(.*)$/);
+    if(b){ list.push(b[1].trim()); continue; }
+    flush();
+    const m = l.match(/^【(.+?)】\s*(.*)$/) || (/^#{1,4}\s/.test(l) ? [null, l.replace(/^#+\s*/, ''), ''] : null);
+    if(m){
+      if(m[1] === '整體狀態'){
+        const st = m[2].match(/^([★☆]{5})\s*(.*)$/);
+        html += `<div class="status">${st ? `<span class="stars">${st[1]}</span><span class="stname">${esc(st[2])}</span>` : esc(m[2])}</div>`;
+      } else {
+        html += `<h4>${esc(m[1])}</h4>${m[2] ? `<p>${esc(m[2])}</p>` : ''}`;
+      }
+      continue;
+    }
+    html += `<p>${esc(l)}</p>`;
+  }
+  flush();
+  return html;
 }
 function renderAI(){
   const area = $('aiArea');
