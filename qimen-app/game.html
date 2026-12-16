@@ -176,7 +176,7 @@
     font-size: 12px;
     line-height: 1.8;
     color: var(--ink);
-    white-space: pre-wrap;
+    white-space: normal;
   }
   .history-item .h-del{
     background: transparent;
@@ -508,9 +508,22 @@
     line-height: 1.95;
     color: var(--ink);
     display:none;
-    white-space: pre-wrap;
+    white-space: normal;
   }
   .interpret-box.show{ display:block; }
+  /* AI 解讀固定結構 */
+  .rpt p{ margin:0 0 10px; }
+  .rpt ul{ margin:0 0 12px; padding-left:1.2em; }
+  .rpt li{ margin:4px 0; }
+  .rpt li::marker{ color:var(--gold); }
+  .rpt h4{ font-family:"Noto Serif TC",serif; color:var(--gold-hi); font-size:14.5px; margin:18px 0 6px; font-weight:600; padding-bottom:4px; border-bottom:1px solid var(--line); }
+  .rpt .status{ display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin:0 0 8px; padding:10px 14px; border:1px solid var(--gold-dim); border-radius:12px; background:rgba(183,146,74,.07); }
+  .rpt .status .stars{ color:var(--gold-hi); font-size:18px; letter-spacing:.08em; }
+  .rpt .status .stname{ font-family:"Noto Serif TC",serif; font-size:17px; color:var(--gold-hi); letter-spacing:.1em; }
+  .rpt .rpt-note{ color:var(--ink-faint); font-size:12px; margin-top:14px; }
+  .history-item .h-text.rpt h4{ font-size:13px; margin:12px 0 4px; }
+  .history-item .h-text.rpt .status .stars, .history-item .h-text.rpt .status .stname{ font-size:14px; }
+
 
   footer{
     text-align:center;
@@ -688,6 +701,31 @@ function renderLoggedOut(){
   document.getElementById('lineLoginBtn').addEventListener('click', () => { savePending(); window.location.href = '/api/line-login?next=/game.html'; });
 }
 function escapeHtml(str){ const d = document.createElement('div'); d.textContent = str ?? ''; return d.innerHTML; }
+// AI 解讀：把【標題】、條列、狀態星等轉成版面
+function reportHtml(text){
+  const lines = String(text || '').replace(/\*\*/g, '').split(/\n+/).map(l => l.trim()).filter(Boolean);
+  let html = '', list = [];
+  const flush = () => { if(list.length){ html += '<ul>' + list.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>'; list = []; } };
+  for(const l of lines){
+    const b = l.match(/^(?:[・•●·]|[-*]\s|\d+[.、)]\s*)(.*)$/);
+    if(b){ list.push(b[1].trim()); continue; }
+    flush();
+    const m = l.match(/^【(.+?)】\s*(.*)$/) || (/^#{1,4}\s/.test(l) ? [null, l.replace(/^#+\s*/, ''), ''] : null);
+    if(m){
+      if(m[1] === '整體狀態'){
+        const st = m[2].match(/^([★☆]{5})\s*(.*)$/);
+        html += '<div class="status">' + (st ? '<span class="stars">' + st[1] + '</span><span class="stname">' + escapeHtml(st[2]) + '</span>' : escapeHtml(m[2])) + '</div>';
+      } else {
+        html += '<h4>' + escapeHtml(m[1]) + '</h4>' + (m[2] ? '<p>' + escapeHtml(m[2]) + '</p>' : '');
+      }
+      continue;
+    }
+    html += '<p>' + escapeHtml(l) + '</p>';
+  }
+  flush();
+  return html;
+}
+
 function renderLoggedIn(user){
   const freeText = (user.freeUsesRemaining ?? 0) > 0 ? `　·　剩 ${user.freeUsesRemaining} 次免費` : '';
   loginBar.innerHTML = `
@@ -723,7 +761,7 @@ async function loadHistory(){
       return `<div class="history-item" data-id="${r.id}">
         <div class="h-top"><span class="h-q">${escapeHtml(r.question || '（未輸入問題）')}</span><button class="h-del" data-id="${r.id}">刪除</button></div>
         <div class="h-meta">${ds}　·　${escapeHtml(r.palace)}宮・${escapeHtml(r.shen)}・${escapeHtml(r.star)}・${escapeHtml(r.door)}門</div>
-        <div class="h-text">${escapeHtml(r.interpretation)}</div></div>`;
+        <div class="h-text rpt">${reportHtml(r.interpretation)}</div></div>`;
     }).join('');
     listEl.querySelectorAll('.h-del').forEach(btn => btn.addEventListener('click', async () => {
       btn.disabled = true; btn.textContent = '刪除中...';
@@ -980,7 +1018,7 @@ $('interpretBtn').addEventListener('click', async () => {
       else if(data.code === 'insufficient_points') box.textContent = '免費次數已用完，點數不足（目前 ' + (data.pointsBalance ?? 0) + ' 點），請儲值後再使用。';
       else box.textContent = '解盤失敗：' + (data.error || '請稍後再試');
     } else {
-      box.textContent = data.interpretation + '\n\n' + (data.usedFree ? '（本次為免費使用）' : '（本次已扣 10 點）');
+      box.innerHTML = '<div class="rpt">' + reportHtml(data.interpretation) + '<p class="rpt-note">' + (data.usedFree ? '（本次為免費使用）' : '（本次已扣 10 點）') + '</p></div>';
       refreshLoginState();
     }
   } catch(e){ box.textContent = '連線發生問題，請確認網路後再試一次。'; }
