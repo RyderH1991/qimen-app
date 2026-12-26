@@ -16,7 +16,7 @@
   var isGame = function(){ return typeof CATS !== 'undefined'; };
 
   // 攔截 /api/interpret 的回應，取出 AI 專門輸出的「結論」（頁面本身的程式不用改）
-  var lastConclusion = '';
+  var lastConclusion = '', lastRaw = '';
   var _fetch = window.fetch;
   if(_fetch){
     window.fetch = function(input){
@@ -24,14 +24,46 @@
       try{
         var url = String((input && input.url) || input || '');
         if(url.indexOf('/api/interpret') > -1){
-          lastConclusion = '';
+          lastConclusion = ''; lastRaw = '';
           p.then(function(r){ return r.clone().json(); })
-           .then(function(j){ lastConclusion = (j && j.conclusion) ? String(j.conclusion) : ''; })
+           .then(function(j){ lastConclusion = (j && j.conclusion) ? String(j.conclusion) : ''; lastRaw = (j && j.interpretation) ? String(j.interpretation) : ''; })
            .catch(function(){});
         }
       } catch(e){}
       return p;
     };
+  }
+
+
+  // 解析 AI 的固定格式：【整體狀態】★★★☆☆ 名稱 / 一兩句結論 / 【重點摘要】・… / 其他段落
+  function parseReport(raw){
+    var out = { stars:'', stname:'', verdict:'', summary:[], blocks:[], structured:false };
+    var lines = String(raw || '').replace(/\*\*/g, '').split(/\n+/).map(function(l){ return l.trim(); }).filter(Boolean);
+    var cur = null, secs = [];
+    lines.forEach(function(l){
+      var m = l.match(/^【(.+?)】\s*(.*)$/);
+      if(m){ cur = { h:m[1], lines:[] }; secs.push(cur); if(m[2]) cur.lines.push({ k:'p', t:m[2] }); return; }
+      var b = l.match(/^(?:[・•●·]|[-*]\s)\s*(.*)$/);
+      if(!cur){ cur = { h:'', lines:[] }; secs.push(cur); }
+      cur.lines.push(b ? { k:'b', t:b[1].trim() } : { k:'p', t:l });
+    });
+    secs.forEach(function(sc){
+      if(sc.h === '整體狀態'){
+        out.structured = true;
+        var first = sc.lines.length && sc.lines[0].k === 'p' ? sc.lines[0].t : '';
+        var st = first.match(/^([★☆]{5})\s*(.*)$/);
+        if(st){ out.stars = st[1]; out.stname = st[2]; sc.lines.shift(); }
+        out.verdict = sc.lines.map(function(x){ return x.t; }).join('');
+      } else if(sc.h === '重點摘要'){
+        out.structured = true;
+        out.summary = sc.lines.map(function(x){ return x.t; });
+      } else out.blocks.push(sc);
+    });
+    if(!out.structured) out.blocks = secs;
+    return out;
+  }
+  function flat(blocks){
+    return blocks.map(function(sc){ return sc.lines.map(function(x){ return x.t; }).join('\n'); }).join('\n');
   }
 
   // ---------- 從頁面現有資料整理出要畫的內容 ----------
@@ -40,8 +72,12 @@
     if(!r) return null;
     var q = (document.getElementById('questionInput') || {}).value || '';
     var box = document.getElementById('interpretBox');
-    var text = (box ? box.textContent : '').replace(/（本次(為免費使用|已扣 10 點)）\s*$/, '').trim();
-    var d = { palace:r.palace, shen:r.shen, star:r.star, door:r.door, question:q.trim(), text:text, conclusion:lastConclusion, tags:[], extra:[] };
+    var raw = lastRaw || (box ? (box.innerText || box.textContent) : '');
+    raw = raw.replace(/（本次(為免費使用|已扣 10 點)）\s*$/, '').trim();
+    var rep = parseReport(raw);
+    var d = { palace:r.palace, shen:r.shen, star:r.star, door:r.door, question:q.trim(), text:flat(rep.blocks),
+              blocks:rep.blocks, stars:rep.stars, stname:rep.stname, summary:rep.summary,
+              conclusion:rep.verdict || lastConclusion, tags:[], extra:[] };
 
     if(isGame() && r.tian){
       d.tian = r.tian.value; d.di = r.di.value; d.tianEmpty = !!r.tian.empty; d.diEmpty = !!r.di.empty;
@@ -229,31 +265,69 @@
       yAfter += 42;
     }
 
-    // 結論（AI 專門輸出的一句話）＋解盤重點（依剩餘空間挑整句）
-    var py = yAfter + 24, panelBottom = H - 168;
-    var fs = 29, lh = Math.round(fs * 1.65), innerW = W - 180 - 80;
-    var concLines = [];
-    if(d.conclusion){
-      ctx.font = '500 38px ' + SERIF;
-      concLines = wrap(ctx, d.conclusion, innerW).slice(0, 2);
+    // 結論面板：星等＋一句結論＋重點摘要（依剩餘空間，只放整條）
+    var py = yAfter + 24, panelBottom = H - 168, innerW = W - 180 - 80;
+    var parts = [];   // {k, ...}
+    var used = 76;    // 標題區
+    if(d.stars || d.conclusion){
+      if(d.stars){
+        parts.push({ k:'stars', t:d.stars + (d.stname ? '　' + d.stname : ''), h:64 }); used += 64;
+      }
+      if(d.conclusion){
+        ctx.font = '500 32px ' + SERIF;
+        var vl = pickLines(ctx, d.conclusion, innerW, 3);
+        parts.push({ k:'verdict', ls:vl, h:vl.length * 50 + 6 }); used += vl.length * 50 + 6;
+      }
+      if(d.summary && d.summary.length){
+        var fs2 = 27, lh2 = 42, avail = panelBottom - py - used - 40 - 24, got = [], hh = 0;
+        ctx.font = '400 ' + fs2 + 'px ' + SERIF;
+        for(var i = 0; i < d.summary.length; i++){
+          var ls = wrap(ctx, d.summary[i], innerW - 36);
+          var need = ls.length * lh2 + 6;
+          if(hh + need > avail) break;
+          got.push(ls); hh += need;
+        }
+        if(got.length < d.summary.length) got = [];
+        d._sumShown = got.length;
+        if(got.length){ parts.push({ k:'sum', items:got, fs:fs2, lh:lh2, h:hh + 40 }); used += hh + 40; }
+      }
+    } else {
+      var fs = 29, lh = Math.round(fs * 1.65);
+      ctx.font = '400 ' + fs + 'px ' + SERIF;
+      var maxLines = Math.max(2, Math.floor((panelBottom - py - 118) / lh));
+      var tl2 = pickLines(ctx, d.text, innerW, maxLines);
+      parts.push({ k:'plain', ls:tl2, fs:fs, lh:lh, h:tl2.length * lh }); used += tl2.length * lh;
     }
-    var headH = concLines.length ? 78 + concLines.length * 54 + 26 : 100;
-    ctx.font = '400 ' + fs + 'px ' + SERIF;
-    var maxLines = Math.max(concLines.length ? 1 : 2, Math.floor((panelBottom - py - headH - 18) / lh));
-    var lines = concLines.length ? [] : pickLines(ctx, d.text, innerW, maxLines);
-    var ph = headH + lines.length * lh + (concLines.length ? (lines.length ? 18 : -10) : 0);
+    var ph = Math.min(used + 28, panelBottom - py);
     ctx.fillStyle = 'rgba(19,19,25,0.92)'; rr(ctx, 90, py, W - 180, ph, 16); ctx.fill();
-    ctx.strokeStyle = concLines.length ? C.goldDim : '#262631'; ctx.lineWidth = 1.5; rr(ctx, 90, py, W - 180, ph, 16); ctx.stroke();
-    ctx.fillStyle = C.gold; ctx.font = '500 22px ' + SANS;
-    spaced(ctx, concLines.length ? '結　論' : '解　盤　重　點', W/2, py + 42, 6);
-    if(concLines.length){
-      ctx.fillStyle = C.goldHi; ctx.font = '500 38px ' + SERIF;
-      concLines.forEach(function(l, i){ ctx.fillText(l, W/2, py + 98 + i * 54); });
-      if(lines.length){ var dy = py + headH - 34; ctx.fillStyle = 'rgba(183,146,74,0.35)'; ctx.fillRect(W/2 - 40, dy, 80, 1.5); }
-    }
-    ctx.fillStyle = C.ink; ctx.font = '400 ' + fs + 'px ' + SERIF; ctx.textAlign = 'left';
-    var textTop = concLines.length ? py + headH + 14 : py + 98;
-    lines.forEach(function(l, i){ ctx.fillText(l, 130, textTop + i * lh - 4); });
+    ctx.strokeStyle = C.goldDim; ctx.lineWidth = 1.5; rr(ctx, 90, py, W - 180, ph, 16); ctx.stroke();
+    ctx.fillStyle = C.gold; ctx.font = '500 22px ' + SANS; ctx.textAlign = 'center';
+    spaced(ctx, parts.length && parts[0].k === 'plain' ? '解　盤　重　點' : '結　論', W/2, py + 42, 6);
+    var cy = py + 76;
+    parts.forEach(function(pt){
+      if(pt.k === 'stars'){
+        ctx.fillStyle = C.goldHi; ctx.font = '500 42px ' + SERIF; ctx.textAlign = 'center';
+        ctx.fillText(pt.t, W/2, cy + 34);
+      } else if(pt.k === 'verdict'){
+        ctx.fillStyle = C.ink; ctx.font = '500 32px ' + SERIF; ctx.textAlign = 'center';
+        pt.ls.forEach(function(l, i){ ctx.fillText(l, W/2, cy + 36 + i * 50); });
+      } else if(pt.k === 'sum'){
+        ctx.fillStyle = 'rgba(183,146,74,0.35)'; ctx.fillRect(W/2 - 40, cy + 8, 80, 1.5);
+        var yy = cy + 40; ctx.textAlign = 'left';
+        pt.items.forEach(function(ls){
+          ctx.fillStyle = C.gold; ctx.font = '400 ' + pt.fs + 'px ' + SERIF; ctx.fillText('・', 128, yy + pt.lh - 12);
+          ctx.fillStyle = C.ink;
+          ls.forEach(function(l, i){ ctx.fillText(l, 128 + 36, yy + (i + 1) * pt.lh - 12); });
+          yy += ls.length * pt.lh + 6;
+        });
+        ctx.textAlign = 'center';
+      } else {
+        ctx.fillStyle = C.ink; ctx.font = '400 ' + pt.fs + 'px ' + SERIF; ctx.textAlign = 'left';
+        pt.ls.forEach(function(l, i){ ctx.fillText(l, 130, cy + 24 + i * pt.lh); });
+        ctx.textAlign = 'center';
+      }
+      cy += pt.h;
+    });
     ctx.textAlign = 'center';
 
     footer(ctx);
@@ -297,39 +371,52 @@
     ctx.fillText('新朋友登入送 5 次免費解盤　·　占卜內容僅供參考與娛樂', W/2, H - 70);
   }
 
-  // 純文字頁：把完整解盤內容分頁
+  // 純文字頁：把完整解盤內容分頁（小標題、條列、段落各有樣式）
   function paginate(d){
     var tc = document.createElement('canvas').getContext('2d');
     var innerW = W - 180 - 80;
     var py = 330, availH = (H - 168) - py - 70;
-    var paras = d.text.split(/\n+/).map(function(p){ return p.trim(); }).filter(Boolean);
     var best = null;
     var sizes = [31, 29, 27, 25];
     for(var si = 0; si < sizes.length; si++){
-      var fs = sizes[si], lh = Math.round(fs * 1.7), gapH = Math.round(fs * 0.9);
-      tc.font = '400 ' + fs + 'px ' + SERIF;
+      var fs = sizes[si], lh = Math.round(fs * 1.7), gapH = Math.round(fs * 0.8), ind = Math.round(fs * 1.1);
       var items = [];
-      paras.forEach(function(p, i){
-        if(i) items.push({ gap:true, h:gapH });
-        wrap(tc, p, innerW).forEach(function(l){ items.push({ t:l, h:lh }); });
+      d.blocks.forEach(function(sc){
+        if(items.length) items.push({ gap:true, h:gapH });
+        if(sc.h){ items.push({ k:'h', t:sc.h, h:Math.round(lh * 1.05) }); }
+        sc.lines.forEach(function(ln, li){
+          tc.font = '400 ' + fs + 'px ' + SERIF;
+          if(ln.k === 'b'){
+            wrap(tc, ln.t, innerW - ind).forEach(function(l, i){ items.push({ k:'b', t:l, first:i === 0, ind:ind, h:lh }); });
+          } else {
+            if(li > 0 && sc.lines[li - 1].k === 'p') items.push({ gap:true, h:Math.round(gapH * 0.6) });
+            wrap(tc, ln.t, innerW).forEach(function(l){ items.push({ k:'p', t:l, h:lh }); });
+          }
+        });
       });
       var total = items.reduce(function(a, it){ return a + it.h; }, 0);
       var n = Math.max(1, Math.ceil(total / availH));
       var cap = Math.min(availH, total / n + lh * 1.5);
-      var pages = [[]], cur = 0;
-      items.forEach(function(it){
-        if(cur + it.h > cap && pages[pages.length - 1].length){ pages.push([]); cur = 0; }
-        if(it.gap && !pages[pages.length - 1].length) return; // 頁首不放空行
-        pages[pages.length - 1].push(it); cur += it.h;
-      });
-      if(pages.length > n) { // 平均切分失敗，改用滿版容量
-        pages = [[]]; cur = 0;
+      var split = function(limit){
+        var pages = [[]], cur = 0;
         items.forEach(function(it){
-          if(cur + it.h > availH && pages[pages.length - 1].length){ pages.push([]); cur = 0; }
-          if(it.gap && !pages[pages.length - 1].length) return;
-          pages[pages.length - 1].push(it); cur += it.h;
+          var pg = pages[pages.length - 1];
+          if(cur + it.h > limit && pg.length){ pages.push([]); cur = 0; pg = pages[pages.length - 1]; }
+          if(it.gap && !pg.length) return;
+          pg.push(it); cur += it.h;
         });
-      }
+        // 小標題不放在頁尾：移到下一頁
+        for(var i = 0; i < pages.length - 1; i++){
+          var pg2 = pages[i];
+          while(pg2.length && (pg2[pg2.length - 1].gap || pg2[pg2.length - 1].k === 'h')){
+            var it2 = pg2.pop();
+            if(it2.k === 'h') pages[i + 1].unshift(it2);
+          }
+        }
+        return pages.filter(function(p){ return p.length; });
+      };
+      var pages = split(cap);
+      if(pages.length > n) pages = split(availH);
       best = { pages:pages, fs:fs };
       if(pages.length <= 2) break;
     }
@@ -353,11 +440,21 @@
     var pb = H - 168;
     ctx.fillStyle = 'rgba(19,19,25,0.92)'; rr(ctx, 90, py, W - 180, pb - py, 16); ctx.fill();
     ctx.strokeStyle = '#262631'; ctx.lineWidth = 1.5; rr(ctx, 90, py, W - 180, pb - py, 16); ctx.stroke();
-    ctx.textAlign = 'left'; ctx.fillStyle = C.ink;
-    ctx.font = '400 ' + pg.fs + 'px ' + SERIF;
-    var y = py + 36 + pg.fs;
+    ctx.textAlign = 'left';
+    var y = py + 36 + pg.fs, base = Math.round(pg.fs * 0.35);
     pg.items.forEach(function(it){
-      if(!it.gap) ctx.fillText(it.t, 130, y - Math.round(pg.fs * 0.35));
+      if(it.k === 'h'){
+        ctx.fillStyle = C.goldHi; ctx.font = '600 ' + (pg.fs + 2) + 'px ' + SERIF;
+        ctx.fillText(it.t, 130, y - base);
+        ctx.fillStyle = 'rgba(183,146,74,0.3)'; ctx.fillRect(130, y - base + 10, W - 260, 1.5);
+      } else if(it.k === 'b'){
+        ctx.font = '400 ' + pg.fs + 'px ' + SERIF;
+        if(it.first){ ctx.fillStyle = C.gold; ctx.fillText('・', 130, y - base); }
+        ctx.fillStyle = C.ink; ctx.fillText(it.t, 130 + it.ind, y - base);
+      } else if(!it.gap){
+        ctx.fillStyle = C.ink; ctx.font = '400 ' + pg.fs + 'px ' + SERIF;
+        ctx.fillText(it.t, 130, y - base);
+      }
       y += it.h;
     });
     if(pageNo < total){
@@ -369,6 +466,11 @@
   }
 
   function buildCards(d){
+    d._sumShown = 0;
+    drawCover(d, 1, 1);   // 先試畫封面，得知重點摘要放得下幾條
+    if(d.summary && d.summary.length > d._sumShown){
+      d.blocks = [{ h:'重點摘要', lines:d.summary.map(function(t){ return { k:'b', t:t }; }) }].concat(d.blocks);
+    }
     var pg = paginate(d);
     var total = 1 + pg.pages.length;
     var cards = [drawCover(d, 1, total)];
