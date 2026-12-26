@@ -330,7 +330,7 @@
     });
     ctx.textAlign = 'center';
 
-    footer(ctx);
+    footer(ctx, d);
     return cv;
   }
 
@@ -362,13 +362,11 @@
     ctx.save(); ctx.textAlign = 'right'; ctx.fillStyle = C.dim; ctx.font = '500 26px ' + SANS;
     ctx.fillText(n + ' / ' + total, W - 84, 108); ctx.restore(); ctx.textAlign = 'center';
   }
-  function footer(ctx){
-    var host = location.host || '';
+  function footer(ctx, d){
     ctx.textAlign = 'center';
-    ctx.fillStyle = C.goldHi; ctx.font = '500 30px ' + SANS;
-    ctx.fillText('擲一盤，問自己的事　' + host, W/2, H - 112);
-    ctx.fillStyle = C.dim; ctx.font = '400 21px ' + SANS;
-    ctx.fillText('新朋友登入送 5 次免費解盤　·　占卜內容僅供參考與娛樂', W/2, H - 70);
+    var pub = d && /^\s*[\(（]\s*[A-Za-z]\s*[\)）]/.test(d.question || '');
+    ctx.fillStyle = C.dim; ctx.font = '400 24px ' + SANS;
+    ctx.fillText('新朋友登入送 5 次免費解盤　·　' + (pub ? '大眾占卜內容僅供參考' : '占卜內容僅供參考與娛樂'), W/2, H - 92);
   }
 
   // 純文字頁：把完整解盤內容分頁（小標題、條列、段落各有樣式）
@@ -461,7 +459,7 @@
       ctx.textAlign = 'right'; ctx.fillStyle = C.dim; ctx.font = '400 22px ' + SANS;
       ctx.fillText('下一張　▶', W - 120, pb - 22);
     }
-    footer(ctx);
+    footer(ctx, d);
     return cv;
   }
 
@@ -497,13 +495,15 @@
       '.qs-dl{font-size:12px;color:#b7924a;text-decoration:none;letter-spacing:.1em}' +
       '.qs-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}' +
       '.qs-actions .qs-fb{background:#1877f2;color:#fff}' +
+      '.qs-actions .qs-line{background:#06C755;color:#fff}' +
+      '.qs-actions .qs-ig{background:linear-gradient(45deg,#f09433,#e6683c 30%,#dc2743 55%,#cc2366 75%,#bc1888);color:#fff}' +
       '.qs-actions button{background:linear-gradient(180deg,#e6c878,#b7924a 70%);color:#14120a;border:none;border-radius:999px;padding:11px 24px;font-size:13.5px;font-weight:700;letter-spacing:.1em;cursor:pointer;font-family:inherit;text-decoration:none}' +
       '.qs-actions .qs-ghost{background:transparent;color:#ece5d3;border:1px solid #4d4a42}' +
       '.qs-tip{font-size:11.5px;color:#8a8577;letter-spacing:.05em;text-align:center}';
     document.head.appendChild(s);
   }
 
-  var row, mask, gallery, shareBtn, fbBtn, dlAllBtn, blobUrls = [], files = [], caption = '';
+  var row, mask, gallery, shareBtns, fbBtn, dlAllBtn, blobUrls = [], files = [], caption = '';
 
   function build(){
     var box = document.getElementById('interpretBox');
@@ -519,17 +519,18 @@
       '<div class="qs-gallery"></div>' +
       '<div class="qs-actions">' +
         '<button class="qs-dlall" type="button">下載全部圖片</button>' +
-        '<button class="qs-share" type="button">分享到 LINE／IG</button>' +
+        '<button class="qs-share qs-line" type="button">分享到 LINE</button>' +
+        '<button class="qs-share qs-ig" type="button">分享到 Instagram</button>' +
         '<button class="qs-fb" type="button">分享到 FB</button>' +
         '<button class="qs-ghost qs-close" type="button">關閉</button>' +
       '</div>' +
       '<div class="qs-tip">左右滑動看每一張；手機也可以長按圖片，選「儲存圖片」</div>';
     document.body.appendChild(mask);
     gallery = mask.querySelector('.qs-gallery');
-    shareBtn = mask.querySelector('.qs-share'); dlAllBtn = mask.querySelector('.qs-dlall');
+    shareBtns = mask.querySelectorAll('.qs-share'); dlAllBtn = mask.querySelector('.qs-dlall');
     mask.querySelector('.qs-close').addEventListener('click', close);
     mask.addEventListener('click', function(e){ if(e.target === mask) close(); });
-    shareBtn.addEventListener('click', doShare);
+    shareBtns.forEach(function(b){ b.addEventListener('click', doShare); });
     fbBtn = mask.querySelector('.qs-fb');
     fbBtn.addEventListener('click', doFb);
     dlAllBtn.addEventListener('click', downloadAll);
@@ -559,7 +560,7 @@
       gallery.appendChild(item);
     });
     var canFile = navigator.canShare && files.length && navigator.canShare({ files:files });
-    shareBtn.style.display = canFile ? '' : 'none';
+    shareBtns.forEach(function(b){ b.style.display = canFile ? '' : 'none'; });
     dlAllBtn.style.display = files.length > 1 ? '' : 'none';
     gallery.scrollLeft = 0;
     mask.querySelector('.qs-tip').textContent = '左右滑動看每一張；手機也可以長按圖片，選「儲存圖片」';
