@@ -613,5 +613,6 @@ async function reloadCurrent(openKey){
   const loc = localList(); if(loc.length){ const seen = seenMap(); const best = loc.slice().sort((a, b) => (seen['l:' + JSON.stringify(b)] || 0) - (seen['l:' + JSON.stringify(a)] || 0))[0]; setForm(best); showLocal(best); }
 })();
 </script>
+<script src="/share.js"></script>
 </body>
 </html>
